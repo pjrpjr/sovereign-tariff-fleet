@@ -1,15 +1,17 @@
-"""Commercial Clearinghouse, Opportunity Dossier Synthesis & Creem/x402 Checkout Layer."""
+"""Commercial Clearinghouse, Live Uncastrated 4-Stage X-Ray & Creem/x402/Resend Layer (v2.0)."""
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import datetime, timezone
 from fractions import Fraction
 import hashlib
 import json
 from pathlib import Path
-from typing import Any
+from typing import Any, Sequence
 
 from .live_feeds import (
+    dispatch_verified_dossier_via_resend,
     fetch_eu_ted_tenders,
     fetch_federal_register,
     fetch_sam_gov_rfi_opportunities,
@@ -18,15 +20,18 @@ from .live_feeds import (
     invoke_bazaar_card,
 )
 from .models import (
-    BOMComponent,
     DrawbackExportLot,
     DrawbackImportLot,
+    GovConOpportunity,
     OriginSplitScenario,
+    USITCRateSchedule,
 )
 from .z3_core import (
     evaluate_loper_bright_and_corridor,
     invert_tariff_tree,
     prove_drawback_match_and_optimize,
+    solve_hts_drawback_statutory_frontier,
+    solve_hts_rate_inversion_frontier,
     solve_taa_rfi_arbitrage,
 )
 
@@ -53,7 +58,7 @@ CLEARING_OFFERS: dict[str, dict[str, Any]] = {
     },
     "contingent_drawback_split": {
         "name": "19 U.S.C. 1313(j)(2) Drawback Recovery Contingency Clearing",
-        "rail": "25% Contingency Split on Settled US Treasury Refund ($0 Upfront)",
+        "rail": "25% Contingency Split on Settled US Treasury Refund ($0 Upfront; via Licensed Broker G-38)",
         "contingency_bps": 2500,
     },
     "corridor_enterprise_retainer": {
@@ -66,107 +71,102 @@ CLEARING_OFFERS: dict[str, dict[str, Any]] = {
 
 def run_live_tariff_xray(
     *,
-    hts_or_keyword: str = "8504.40",
+    hts_or_keyword: str = "8507.60",
     sec_query: str = '"Section 301" "tariff" "China"',
     sam_query: str = "inverter OR converter OR sensor OR router",
+    proposed_origin_iso2: str = "MX",
+    import_lots: Sequence[DrawbackImportLot] | None = None,
+    export_lots: Sequence[DrawbackExportLot] | None = None,
+    origin_scenario: OriginSplitScenario | None = None,
+    incumbent_unit_benchmark_usd: Fraction | None = None,
+    landed_unit_cost_usd: Fraction | None = None,
+    annual_imported_cogs_usd: Fraction | None = None,
     compose_bazaar: bool = False,
 ) -> dict[str, Any]:
-    """Execute end-to-end live 4-stage X-Ray across official US/EU feeds and Z3 solver."""
-    hts_res = fetch_usitc_hts(hts_or_keyword, limit=8)
-    sec_301 = fetch_sec_edgar_tariff_filers(sec_query, limit=6)
-    sec_drawback = fetch_sec_edgar_tariff_filers('"duty drawback" "customs"', forms="10-K", limit=5)
-    sam_res = fetch_sam_gov_rfi_opportunities(sam_query, notice_types="r,p,o", size=6)
+    """Execute uncastrated live 4-stage X-Ray across official US/EU feeds & real Z3 solver (ZERO synthetic fallbacks)."""
+    hts_res = fetch_usitc_hts(hts_or_keyword, limit=12)
+    sec_301 = fetch_sec_edgar_tariff_filers(sec_query, limit=6, enrich_xbrl=True)
+    sec_drawback = fetch_sec_edgar_tariff_filers('"duty drawback" "customs"', forms="10-K", limit=5, enrich_xbrl=True)
+    sam_res = fetch_sam_gov_rfi_opportunities(sam_query, notice_types="r,p,o", size=6, enrich_details=True)
     ted_res = fetch_eu_ted_tenders(limit=4)
-    fedreg_301 = fetch_federal_register('"Section 301" tariff', per_page=5)
+    fedreg_301 = fetch_federal_register('"Section 301" tariff', per_page=6)
 
-    # Synthesize sample Z3 verification over live-observed HTS rate
-    live_mfn_pct = 0.0
-    resolved_hts = "85044095"
-    for row in hts_res.get("rows", []):
-        if row.get("hts_digits") and len(row["hts_digits"]) >= 8:
-            resolved_hts = row["hts_digits"][:8]
-            if row.get("general_mfn_pct") is not None:
-                live_mfn_pct = float(row["general_mfn_pct"])
-                break
+    schedule: USITCRateSchedule | None = hts_res.get("schedule") if isinstance(hts_res.get("schedule"), USITCRateSchedule) else None
+    resolved_hts: str | None = schedule.hts8 if schedule is not None else None
 
-    mfn_frac = Fraction(str(round(live_mfn_pct, 4))) / 100
-    scenario = OriginSplitScenario(
-        sku_id=f"LIVE-HTS-{resolved_hts}",
-        product_name=f"Edge AIoT Power Module ({hts_or_keyword})",
-        destination_iso2="US",
-        finished_hts_code=resolved_hts,
-        finished_mfn_rate=mfn_frac,
-        finished_sec301_rate_if_cn=Fraction(25, 100),
-        total_retail_or_b2b_price_usd=Fraction(400),
-        components=(
-            BOMComponent(
-                part_id="CN-PCBA-CORE",
-                description="Bare power PCB & magnetics module",
-                origin_iso2="CN",
-                hts_code="85049096",
-                unit_cost_usd=Fraction(65),
-                base_mfn_rate=Fraction(0),
-                sec301_rate=Fraction(25, 100),
-                undergoes_tariff_shift=True,
-            ),
-            BOMComponent(
-                part_id="MX-CHASSIS-CAL",
-                description="Thermal chassis + final calibration + firmware harness",
-                origin_iso2="MX",
-                hts_code="85044095",
-                unit_cost_usd=Fraction(95),
-                base_mfn_rate=Fraction(0),
-                sec301_rate=Fraction(0),
-                undergoes_tariff_shift=True,
-            ),
-        ),
-        local_assembly_value_add_usd=Fraction(40),
-        local_substance_kwh_monthly=8500,
-        local_substance_ftes=14,
-        hardware_standalone_base_utility=True,
-        post_import_ai_optional=True,
-        software_not_condition_of_sale=True,
-        post_import_intelligence_value_usd=Fraction(180),
-        rvc_threshold_pct=Fraction(35, 100),
-    )
-    stage2_res = invert_tariff_tree(scenario)
+    # Stage 1: Real lot optimization when CBP 7501 lots supplied; else real Z3 USITC statutory frontier (None USD)
+    if import_lots and export_lots:
+        stage1_res = prove_drawback_match_and_optimize(import_lots, export_lots)
+    elif schedule is not None:
+        stage1_res = solve_hts_drawback_statutory_frontier(schedule)
+    else:
+        stage1_res = {
+            "ok": False,
+            "mode": "usitc_hts_unresolved",
+            "error": hts_res.get("error", "no_matching_hts8_schedule"),
+            "total_recoverable_refund_usd": None,
+            "clearing_fee_usd": None,
+            "client_net_recovery_usd": None,
+        }
 
-    # Stage 1 sample verification anchored on live HTS8
-    imp_lot = DrawbackImportLot(
-        lot_id=f"IMP-{resolved_hts}-01",
-        importer_name=(sec_301.get("filers") or [{}])[0].get("display_name", "US Importer A"),
-        hts_code=resolved_hts,
-        import_date="2025-02-15",
-        qty_units=10000,
-        unit_value_usd=Fraction(120),
-        mfn_duty_paid_usd=Fraction(1200000) * mfn_frac,
-        sec301_duty_paid_usd=Fraction(300000),
-        origin_iso2="CN",
-    )
-    exp_lot = DrawbackExportLot(
-        lot_id=f"EXP-{resolved_hts}-01",
-        exporter_name=(sec_drawback.get("filers") or [{}])[0].get("display_name", "US Exporter B"),
-        hts_code=resolved_hts,
-        export_date="2026-09-01",
-        qty_units=6500,
-        hypothetical_import_duty_per_unit_usd=Fraction(30),
-        unused_in_us=True,
-        same_party_as_importer=False,
-        documented_possession_transfer_chain=True,
-        waiver_19cfr_190_82_signed=True,
-        destination_iso2="CA",
-    )
-    stage1_res = prove_drawback_match_and_optimize([imp_lot], [exp_lot])
+    # Stage 2: Real Z3 BOM inversion when OriginSplitScenario supplied; else real Z3 USITC rate frontier (None USD)
+    if origin_scenario is not None:
+        stage2_res = invert_tariff_tree(
+            origin_scenario,
+            usitc_special_fta_iso2=schedule.special_fta_iso2 if schedule is not None else None,
+        )
+    elif schedule is not None:
+        stage2_res = solve_hts_rate_inversion_frontier(schedule)
+    else:
+        stage2_res = {
+            "ok": False,
+            "mode": "usitc_hts_unresolved",
+            "error": hts_res.get("error", "no_matching_hts8_schedule"),
+            "baseline_cn_direct_duty_usd": None,
+            "best_lawful_route": {},
+            "all_routes": [],
+        }
 
-    all_opps = list(sam_res.get("opportunities") or []) + list(ted_res.get("opportunities") or [])
-    stage3_res = solve_taa_rfi_arbitrage(all_opps, proposed_origin_iso2="MX")
+    # Stage 3: Live SAM.gov (with Detail + USASpending) & EU TED v3 tenders (ZERO fabricated unit quotes)
+    raw_opps: list[GovConOpportunity] = list(sam_res.get("opportunities") or []) + list(ted_res.get("opportunities") or [])
+    if incumbent_unit_benchmark_usd is not None or landed_unit_cost_usd is not None:
+        all_opps = [
+            replace(
+                o,
+                incumbent_benchmark_unit_usd=(
+                    o.incumbent_benchmark_unit_usd
+                    if o.incumbent_benchmark_unit_usd is not None
+                    else incumbent_unit_benchmark_usd
+                ),
+                our_landed_taa_unit_usd=(
+                    o.our_landed_taa_unit_usd
+                    if o.our_landed_taa_unit_usd is not None
+                    else landed_unit_cost_usd
+                ),
+            )
+            for o in raw_opps
+        ]
+    else:
+        all_opps = raw_opps
+
+    stage3_res = solve_taa_rfi_arbitrage(all_opps, proposed_origin_iso2=proposed_origin_iso2)
+
+    # Stage 4: Structured Federal Register statutory classifier + Live USITC/Z3 Corridor Syndicate
     stage4_res = evaluate_loper_bright_and_corridor(
         fedreg_notices=fedreg_301.get("results") or [],
         sec_tariff_filers=(sec_301.get("filers") or []) + (sec_drawback.get("filers") or []),
+        usitc_schedule=schedule,
+        origin_inversion_result=stage2_res if origin_scenario is not None else None,
+        annual_imported_cogs_usd=annual_imported_cogs_usd,
+        current_effective_tariff_pct=(
+            (schedule.general_mfn_rate or Fraction(0)) + schedule.max_observed_ch99_add_rate
+            if schedule is not None
+            else None
+        ),
     )
 
     bazaar_composed: dict[str, Any] = {}
-    if compose_bazaar:
+    if compose_bazaar and resolved_hts:
         ts = datetime.now(timezone.utc).strftime("%Y%m%d%H%M%S")
         bazaar_composed["comtrade"] = invoke_bazaar_card(
             "sg_un_comtrade_wits_hs_tariff_trade_flow",
@@ -183,6 +183,7 @@ def run_live_tariff_xray(
 
     packet = {
         "ok": True,
+        "schema_version": "sovereign-tariff-xray/2.0",
         "generated_at_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "query": hts_or_keyword,
         "resolved_hts8": resolved_hts,
@@ -195,6 +196,7 @@ def run_live_tariff_xray(
             "federal_register": fedreg_301.get("ok"),
         },
         "usitc_hts_sample": (hts_res.get("rows") or [])[:4],
+        "usitc_ch99_sample": (hts_res.get("ch99_rows") or [])[:4],
         "stage1_drawback": stage1_res,
         "stage2_origin_inversion": stage2_res,
         "stage3_rfi_taa_arbitrage": stage3_res,
@@ -208,51 +210,85 @@ def run_live_tariff_xray(
     return packet
 
 
+def _fmt_opt_usd(val: Any) -> str:
+    if isinstance(val, (int, float)) and not isinstance(val, bool):
+        return f"${val:,.2f}"
+    return "N/A (requires client CBP 7501 / BOM input)"
+
+
 def write_prospect_dossier_md(packet: dict[str, Any], out_path: Path) -> Path:
-    """Render an actionable contingent tariff-recovery & TAA-GovCon dossier in Markdown."""
+    """Render an honest, zero-fabrication statutory tariff-recovery & TAA-GovCon dossier in Markdown."""
     s1 = packet.get("stage1_drawback", {})
     s2 = packet.get("stage2_origin_inversion", {})
     s3 = packet.get("stage3_rfi_taa_arbitrage", {})
     s4 = packet.get("stage4_loper_bright_corridor", {})
     lines = [
-        f"# Sovereign Tariff, Drawback & TAA GovCon Recovery Dossier (`{packet.get('resolved_hts8')}`)",
+        f"# Sovereign Tariff, Drawback & TAA GovCon Recovery Dossier (`{packet.get('resolved_hts8') or packet.get('query')}`)",
         "",
-        f"- **Generated (UTC)**: `{packet.get('generated_at_utc')}`",
+        f"- **Schema / Generated (UTC)**: `{packet.get('schema_version', '2.0')}` · `{packet.get('generated_at_utc')}`",
         f"- **Packet SHA-256**: `{packet.get('packet_sha256')}`",
         f"- **Live Upstream Verification**: `{json.dumps(packet.get('live_sources_status'))}`",
         "",
-        "## 1. Stage 1 — 19 U.S.C. § 1313(j)(2) Drawback Eligibility & Recovery",
-        f"- **Recoverable Duty Pool (Sample Lot)**: `${s1.get('total_recoverable_refund_usd', 0):,.2f}`",
-        f"- **Contingency Fee (25%)**: `${s1.get('clearing_fee_usd', 0):,.2f}` | **Client Net**: `${s1.get('client_net_recovery_usd', 0):,.2f}`",
-        f"- **Solver Backend**: `{s1.get('solver_backend')}` | **Proof SHA-256**: `{s1.get('proof_sha256')}`",
+        "## 1. Stage 1 — 19 U.S.C. § 1313(j)(2) Drawback Statutory Frontier / Lot Verification",
+        f"- **Mode**: `{s1.get('mode')}` | **Solver Backend**: `{s1.get('solver_backend')}`",
+        f"- **Live USITC MFN Rate**: `{s1.get('live_general_mfn_rate_pct')}%` | **Observed Ch.99 Max Add**: `{s1.get('live_observed_ch99_max_add_pct')}%`",
+        f"- **Recoverable Duty Pool**: `{_fmt_opt_usd(s1.get('total_recoverable_refund_usd'))}`",
+        f"- **Proof SHA-256**: `{s1.get('proof_sha256')}`",
         "",
-        "## 2. Stage 2 — Z3 Origin-Split, FTZ & Value-Decoupling Inversion",
-        f"- **Direct CN Baseline Duty / Unit**: `${s2.get('baseline_cn_direct_duty_usd', 0):,.2f}`",
+        "## 2. Stage 2 — Z3 Origin-Split, USITC FTA & FTZ Rate Inversion",
+        f"- **Mode**: `{s2.get('mode')}` | **Solver Backend**: `{s2.get('solver_backend')}`",
+        f"- **Direct CN Baseline Duty / Unit**: `{_fmt_opt_usd(s2.get('baseline_cn_direct_duty_usd'))}`",
         f"- **Best Lawful Route**: `{json.dumps(s2.get('best_lawful_route'))}`",
-        f"- **WTO Art. 8(1)(c) Software Decoupling Lawful**: `{s2.get('software_decoupling_legal')}`",
         "",
-        "## 3. Stage 3 — Live SAM.gov RFI & EU TED TAA Arbitrage Targets",
+        "## 3. Stage 3 — Live SAM.gov (Detail + USASpending) & EU TED v3 Opportunities",
         f"- **Active Opportunities Analyzed**: `{s3.get('opportunities_analyzed', 0)}` (`RFI Spec-Capture`: `{s3.get('rfi_spec_capture_count', 0)}`)",
     ]
     for opp in (s3.get("ranked_opportunities") or [])[:5]:
+        val_str = (
+            f"{opp.get('published_currency') or 'USD'} {opp.get('published_value_native'):,.2f}"
+            if isinstance(opp.get("published_value_native"), (int, float))
+            else (
+                f"USASpending NAICS median ${opp.get('usaspending_historical_median_award_usd'):,.2f}"
+                if isinstance(opp.get("usaspending_historical_median_award_usd"), (int, float))
+                else "IGCE not published"
+            )
+        )
         lines.append(
-            f"- `[{opp.get('source')} | {opp.get('notice_type')}]` **{opp.get('title')}** (`{opp.get('deadline')}`) -> {opp.get('url')}"
+            f"- `[{opp.get('source')} | {opp.get('notice_type')} | {val_str}]` **{opp.get('title')}** (`{opp.get('deadline')}`) -> {opp.get('url')}"
         )
     lines.extend([
         "",
-        "## 4. Stage 4 — Live SEC EDGAR Section 301 & Drawback Filers",
+        "## 4. Stage 4 — Live SEC EDGAR XBRL Filers & Federal Register Statutory Notices",
     ])
     for filer in (s4.get("sec_edgar_top_targets") or [])[:8]:
+        cogs_str = (
+            f"XBRL COGS=${filer['xbrl_annual_cogs_usd']:,.0f} (FY{filer.get('xbrl_cogs_fy')})"
+            if isinstance(filer.get("xbrl_annual_cogs_usd"), (int, float))
+            else "XBRL COGS=N/A"
+        )
         lines.append(
-            f"- **{filer.get('display_name')}** (`CIK {filer.get('cik')}`, `{filer.get('form')}` {filer.get('file_date')}, website=`{filer.get('website', '')}`)"
+            f"- **{filer.get('display_name')}** (`CIK {filer.get('cik')}`, `{filer.get('form')}` {filer.get('file_date')}, {cogs_str}, website=`{filer.get('website', '')}`)"
         )
     lines.extend([
         "",
-        "## 5. Instant Clearing & Settlement",
+        "## 5. Instant Clearing, Hard Gates & Settlement",
         f"- **Bazaar Z3 Tariff Inverter (`$0.25` x402 Base USDC)**: {BAZAAR_Z3_INVERTER_URL}",
         f"- **Bazaar RFI TAA Arbitrage (`$0.50` x402 Base USDC)**: {BAZAAR_RFI_ARBITRAGE_URL}",
         f"- **Enterprise Corridor Turnkey Checkout (Creem)**: {CLEARING_OFFERS['corridor_enterprise_retainer']['creem_checkout_url']}",
+        "- **Physical/License Hard Gates**: `G-38` (Licensed US Customs Broker 19 CFR 111 + Custom Resend DNS) · `G-39` (SAM.gov UEI/CAGE + TAA Mfg Teaming)",
     ])
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
     return out_path
+
+
+__all__ = [
+    "BASE_USDC_CONTRACT",
+    "BASE_USDC_PAY_TO",
+    "BAZAAR_RFI_ARBITRAGE_URL",
+    "BAZAAR_Z3_INVERTER_URL",
+    "CLEARING_OFFERS",
+    "dispatch_verified_dossier_via_resend",
+    "run_live_tariff_xray",
+    "write_prospect_dossier_md",
+]

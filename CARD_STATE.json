@@ -1,18 +1,20 @@
 {
   "card_id": "crossborder-tariff-sovereignty-fleet",
   "conversation_id": "7bb624d5-5183-44f2-b8e9-df8ff79bdbbf",
+  "version": "2.0.0",
   "scale": "civilization",
   "layer": "L2_sovereign_organism",
   "tier": "curated",
   "mother": "ultimate-wish-machine",
-  "taste_axioms": ["TG-016", "TG-017", "TG-019", "TG-020", "TG-024"],
+  "taste_axioms": ["TG-016", "TG-017", "TG-019", "TG-020", "TG-024", "TG-030", "TG-032"],
   "stage": "HUNTING_ACTIVE",
   "stranger_cash_usd": 0.0,
+  "ambition_contract": "AMBITION_CONTRACT.json",
   "repo_url": "https://github.com/pjrpjr/sovereign-tariff-fleet",
   "release_url": "https://github.com/pjrpjr/sovereign-tariff-fleet/releases/tag/v1.0.0",
   "portal_url": "https://pjrpjr.github.io/sovereign-tariff-fleet/",
   "llms_txt_url": "https://pjrpjr.github.io/sovereign-tariff-fleet/llms.txt",
-  "mcp_registry_id": "io.github.pjrpjr/sovereign-tariff-fleet@1.0.0",
+  "mcp_registry_id": "io.github.pjrpjr/sovereign-tariff-fleet@2.0.0",
   "x402scan_resource_ids": [
     "2032197c-627e-49fc-9488-b464bc3d502e",
     "e3176be4-475f-4049-9951-98b6b25308b7"
@@ -58,15 +60,21 @@
   "hunting_daemon": {
     "host": "racknerd",
     "unit": "crossborder-tariff-fleet.service",
+    "solver_backend": "z3_smt_optimize (z3-solver 5.5.0)",
     "health_url": "http://127.0.0.1:18896/health",
     "status": "active"
   },
+  "metamorphic_evidence": [
+    "evidence/live_probe_850760.json",
+    "evidence/live_probe_854143.json",
+    "evidence/live_probe_870829.json"
+  ],
   "prospect_dossiers": [
     "dossiers/VICR_tariff_drawback_dossier.md",
     "dossiers/HELE_tariff_drawback_dossier.md",
     "dossiers/KOSS_tariff_drawback_dossier.md",
     "dossiers/RVP_tariff_drawback_dossier.md"
   ],
-  "blocking_gates": ["G-38", "G-39", "G-14"],
-  "updated_at_utc": "2026-12-07T21:15:00Z"
+  "blocking_gates": ["G-38", "G-39", "G-42", "G-14"],
+  "updated_at_utc": "2026-12-07T22:25:00Z"
 }

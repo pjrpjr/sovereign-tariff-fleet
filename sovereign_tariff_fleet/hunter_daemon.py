@@ -1,4 +1,4 @@
-"""24x7 Autonomous Tariff, Drawback, RFI & Corridor Hunting Daemon (RackNerd systemd)."""
+"""24x7 Autonomous Uncastrated Tariff, Drawback, RFI & Corridor Hunting Daemon (v2.0, RackNerd systemd)."""
 
 from __future__ import annotations
 
@@ -6,45 +6,76 @@ import argparse
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
+import os
 from pathlib import Path
 import signal
 import threading
 import time
 from typing import Any
 
-from .dossier_and_clearing import run_live_tariff_xray, write_prospect_dossier_md
+from .dossier_and_clearing import (
+    dispatch_verified_dossier_via_resend,
+    run_live_tariff_xray,
+    write_prospect_dossier_md,
+)
 from .mcp_and_cli import TOOLS, handle_tool_call
+from .z3_core import HAS_Z3
 
 _STOP = threading.Event()
 DEFAULT_STATE_DIR = Path.home() / ".sovereign-tariff-fleet"
 
-TRACKED_HTS_TARGETS: tuple[str, ...] = ("8504.40", "8541.43", "8471.50", "8517.62")
+TRACKED_HTS_TARGETS: tuple[str, ...] = ("8507.60", "8541.43", "8708.29", "8471.50", "8504.40", "8517.62")
 
 
-def run_hunting_cycle(state_dir: Path = DEFAULT_STATE_DIR, *, compose_bazaar: bool = False) -> dict[str, Any]:
+def run_hunting_cycle(
+    state_dir: Path = DEFAULT_STATE_DIR,
+    *,
+    hts_override: str = "",
+    compose_bazaar: bool = False,
+    dispatch_to_email: str = "",
+) -> dict[str, Any]:
     t0 = time.monotonic()
     state_dir.mkdir(parents=True, exist_ok=True)
     dossiers_dir = state_dir / "dossiers"
     dossiers_dir.mkdir(parents=True, exist_ok=True)
 
     target_idx = int(time.time() // 1800) % len(TRACKED_HTS_TARGETS)
-    hts = TRACKED_HTS_TARGETS[target_idx]
+    hts = hts_override.strip() or TRACKED_HTS_TARGETS[target_idx]
     packet = run_live_tariff_xray(hts_or_keyword=hts, compose_bazaar=compose_bazaar)
 
     dossier_path = dossiers_dir / f"dossier_{hts.replace('.', '')}.md"
     write_prospect_dossier_md(packet, dossier_path)
 
+    outreach_result: dict[str, Any] | None = None
+    if dispatch_to_email.strip():
+        outreach_result = dispatch_verified_dossier_via_resend(
+            to_email=dispatch_to_email.strip(),
+            subject=f"Statutory Tariff & Drawback Audit Brief ({packet.get('resolved_hts8') or hts})",
+            markdown_body=dossier_path.read_text(encoding="utf-8"),
+            idempotency_key=f"dossier_{packet.get('packet_sha256', '')[:24]}",
+        )
+
+    s1 = packet.get("stage1_drawback", {})
+    s2 = packet.get("stage2_origin_inversion", {})
     status = {
         "ok": True,
+        "schema_version": "sovereign-tariff-xray/2.0",
         "service": "crossborder-tariff-sovereignty-fleet",
+        "solver_backend": "z3_smt_optimize" if HAS_Z3 else "exact_fraction",
         "updated_at_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "cycle_ms": round((time.monotonic() - t0) * 1000.0, 1),
         "active_hts_target": hts,
+        "resolved_hts8": packet.get("resolved_hts8"),
         "live_sources_status": packet.get("live_sources_status"),
-        "stage1_recoverable_usd": packet.get("stage1_drawback", {}).get("total_recoverable_refund_usd", 0.0),
-        "stage2_best_route": packet.get("stage2_origin_inversion", {}).get("best_lawful_route", {}),
+        "stage1_mode": s1.get("mode"),
+        "stage1_mfn_rate_pct": s1.get("live_general_mfn_rate_pct"),
+        "stage1_ch99_max_add_pct": s1.get("live_observed_ch99_max_add_pct"),
+        "stage1_recoverable_usd": s1.get("total_recoverable_refund_usd"),
+        "stage2_mode": s2.get("mode"),
+        "stage2_best_route": s2.get("best_lawful_route", {}),
         "stage3_rfi_count": packet.get("stage3_rfi_taa_arbitrage", {}).get("rfi_spec_capture_count", 0),
         "stage4_sec_targets_count": packet.get("stage4_loper_bright_corridor", {}).get("sec_edgar_bleed_targets_count", 0),
+        "outreach_dispatch": outreach_result,
         "latest_packet_sha256": packet.get("packet_sha256"),
         "latest_dossier_path": str(dossier_path),
     }
@@ -99,7 +130,7 @@ class _FleetHTTPHandler(BaseHTTPRequestHandler):
                     "result": {
                         "protocolVersion": "2024-11-05",
                         "capabilities": {"tools": {}},
-                        "serverInfo": {"name": "sovereign-tariff-fleet", "version": "1.0.0"},
+                        "serverInfo": {"name": "sovereign-tariff-fleet", "version": "2.0.0"},
                     },
                 },
             )
@@ -123,22 +154,40 @@ class _FleetHTTPHandler(BaseHTTPRequestHandler):
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--once", action="store_true")
+    ap.add_argument("--hts", default="", help="Optional single HTS override for --once verification")
     ap.add_argument("--interval-sec", type=int, default=1800)
+    ap.add_argument(
+        "--host",
+        default=os.environ.get("TARIFF_FLEET_HOST", "127.0.0.1"),
+        help="Bind host (pass '0.0.0.0' behind TLS reverse proxy)",
+    )
     ap.add_argument("--port", type=int, default=18896)
     ap.add_argument("--state-dir", default=str(DEFAULT_STATE_DIR))
     ap.add_argument("--compose-bazaar", action="store_true")
+    ap.add_argument("--dispatch-dossier-to", default="", help="Optional verified recipient email (requires G-38 Resend domain)")
     args = ap.parse_args()
     sdir = Path(args.state_dir).expanduser().resolve()
 
     if args.once:
-        print(json.dumps(run_hunting_cycle(sdir, compose_bazaar=args.compose_bazaar), indent=2, ensure_ascii=False))
+        print(
+            json.dumps(
+                run_hunting_cycle(
+                    sdir,
+                    hts_override=args.hts,
+                    compose_bazaar=args.compose_bazaar,
+                    dispatch_to_email=args.dispatch_dossier_to,
+                ),
+                indent=2,
+                ensure_ascii=False,
+            )
+        )
         return 0
 
     for sig in (signal.SIGTERM, signal.SIGINT):
         signal.signal(sig, lambda *_: _STOP.set())
 
     _FleetHTTPHandler.state_dir = sdir
-    srv = ThreadingHTTPServer(("127.0.0.1", args.port), _FleetHTTPHandler)
+    srv = ThreadingHTTPServer((args.host, args.port), _FleetHTTPHandler)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
 
     while not _STOP.is_set():

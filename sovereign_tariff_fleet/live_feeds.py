@@ -1,4 +1,4 @@
-"""Live US/EU Official Customs, Statutory, SEC EDGAR & Procurement API Clients (Pure Stdlib)."""
+"""Live US/EU Official Customs, Statutory, SEC EDGAR XBRL, USASpending & Procurement API Clients (Pure Stdlib)."""
 
 from __future__ import annotations
 
@@ -12,15 +12,25 @@ import os
 from pathlib import Path
 import re
 import socket
+from statistics import median
+import sys
 from typing import Any, Mapping
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urlencode, urlparse
 from urllib.request import Request, urlopen
 
-from .models import GovConOpportunity, normalize_hts
+from .models import (
+    GovConOpportunity,
+    USITCRateSchedule,
+    normalize_hts,
+    parse_ch99_incremental_rate,
+    parse_optional_fraction,
+    parse_usitc_rate_fraction,
+    parse_usitc_special_fta_iso2,
+)
 
-USER_AGENT_SEC = "SovereignTariffFleet/1.0 (ops@fastmesh.dev)"
-USER_AGENT_WEB = "Mozilla/5.0 (compatible; SovereignTariffFleet/1.0; +https://bazaar.fastmesh.dev)"
+USER_AGENT_SEC = "SovereignTariffFleet/2.0 (ops@fastmesh.dev)"
+USER_AGENT_WEB = "Mozilla/5.0 (compatible; SovereignTariffFleet/2.0; +https://bazaar.fastmesh.dev)"
 
 ALLOWLIST_HOSTS: frozenset[str] = frozenset(
     {
@@ -35,10 +45,11 @@ ALLOWLIST_HOSTS: frozenset[str] = frozenset(
         "api.ted.europa.eu",
         "api.usaspending.gov",
         "bazaar.fastmesh.dev",
+        "api.resend.com",
     }
 )
 
-FAKE_200_RES = (
+CHALLENGE_PAGE_RES = (
     re.compile(r"just\s+a\s+moment\.\.\.", re.I),
     re.compile(r"cf-turnstile|__cf_chl_", re.I),
     re.compile(r"enable\s+javascript\s+and\s+cookies", re.I),
@@ -47,6 +58,9 @@ FAKE_200_RES = (
 
 def _utc_now() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+_TUN_FAKE_IP_NET = ipaddress.ip_network("198.18.0.0/15")
 
 
 def _validate_url(url: str) -> None:
@@ -59,8 +73,11 @@ def _validate_url(url: str) -> None:
     infos = socket.getaddrinfo(host, 443, type=socket.SOCK_STREAM)
     if not infos:
         raise ValueError(f"DNS empty for {host}")
+    allow_tun = sys.platform == "darwin" or os.environ.get("ALLOW_TUN_FAKE_IP") == "1"
     for info in infos:
         addr = ipaddress.ip_address(info[4][0].split("%", 1)[0])
+        if allow_tun and isinstance(addr, ipaddress.IPv4Address) and addr in _TUN_FAKE_IP_NET:
+            continue
         if addr.is_private or addr.is_loopback or addr.is_link_local or addr.is_reserved or addr.is_multicast:
             raise ValueError(f"Blocked non-public IP {addr} for {host}")
 
@@ -89,9 +106,9 @@ def _http_fetch(
         return {"ok": False, "http_status": 0, "url": url, "error": str(exc)[:240]}
 
     txt = raw.decode("utf-8", errors="replace")
-    for pat in FAKE_200_RES:
+    for pat in CHALLENGE_PAGE_RES:
         if pat.search(txt[:4096]):
-            return {"ok": False, "http_status": st, "url": url, "error": f"fake_200_challenge:{pat.pattern}"}
+            return {"ok": False, "http_status": st, "url": url, "error": f"challenge_interstitial:{pat.pattern}"}
 
     return {
         "ok": 200 <= st < 300,
@@ -104,19 +121,12 @@ def _http_fetch(
 
 
 def _parse_rate_pct(raw_rate: Any) -> float | None:
-    if raw_rate is None:
-        return None
-    s = str(raw_rate).strip()
-    if not s:
-        return None
-    if s.lower() == "free":
-        return 0.0
-    m = re.search(r"([0-9]+(?:\.[0-9]+)?)\s*%", s)
-    return float(m.group(1)) if m else None
+    frac = parse_usitc_rate_fraction(raw_rate)
+    return float(round(frac * 100, 4)) if frac is not None else None
 
 
-def fetch_usitc_hts(keyword_or_hts: str, *, limit: int = 12, timeout: float = 15.0) -> dict[str, Any]:
-    """Query live USITC HTS REST API for rates, special FTA flags, and Ch.99 footnotes."""
+def fetch_usitc_hts(keyword_or_hts: str, *, limit: int = 15, timeout: float = 15.0) -> dict[str, Any]:
+    """Query live USITC HTS REST API for base MFN/Col.2 rates, Special FTA codes, and Chapter 99 surcharges."""
     q = (keyword_or_hts or "").strip()
     if not q:
         return {"ok": False, "error": "empty_query"}
@@ -131,32 +141,99 @@ def fetch_usitc_hts(keyword_or_hts: str, *, limit: int = 12, timeout: float = 15
     if not isinstance(items, list) or not items:
         return {"ok": False, "source": "hts.usitc.gov", "error": "no_hts_matches", "url": url}
 
+    q_digits = normalize_hts(q)
     rows: list[dict[str, Any]] = []
-    for row in items[: max(1, min(limit, 50))]:
+    ch99_rows: list[dict[str, Any]] = []
+    primary_row: dict[str, Any] | None = None
+
+    for row in items:
         htsno = str(row.get("htsno") or "").strip()
+        digits = normalize_hts(htsno)
         add_duties = row.get("additionalDuties")
         footnotes = row.get("footnotes") or []
         fn_str = " ".join(str(fn.get("value") or "") for fn in footnotes if isinstance(fn, dict))
+        gen_raw = row.get("general")
+        spec_raw = str(row.get("special") or "").strip()
+        other_raw = row.get("other")
+        mfn_frac = parse_usitc_rate_fraction(gen_raw)
+        col2_frac = parse_usitc_rate_fraction(other_raw)
+        fta_iso2 = sorted(parse_usitc_special_fta_iso2(spec_raw))
         has_sec301 = ("9903.88" in fn_str) or ("301" in fn_str) or ("9903.88" in str(add_duties or ""))
-        rows.append({
+
+        parsed_row = {
             "htsno": htsno,
-            "hts_digits": normalize_hts(htsno),
-            "description": str(row.get("description") or "").strip(),
-            "general_mfn_rate": row.get("general"),
-            "general_mfn_pct": _parse_rate_pct(row.get("general")),
-            "special_rate": row.get("special"),
-            "other_rate": row.get("other"),
+            "hts_digits": digits,
+            "description": re.sub(r"<[^>]+>", " ", str(row.get("description") or "")).strip(),
+            "general_mfn_rate": gen_raw,
+            "general_mfn_pct": float(round(mfn_frac * 100, 4)) if mfn_frac is not None else None,
+            "special_rate": spec_raw,
+            "special_fta_iso2": fta_iso2,
+            "other_rate": other_raw,
+            "column2_other_pct": float(round(col2_frac * 100, 4)) if col2_frac is not None else None,
             "additional_duties": add_duties,
             "sec301_footnote_detected": has_sec301,
             "footnotes_preview": fn_str[:240],
-        })
+        }
+
+        if digits.startswith("99"):
+            ch99_rate = parse_ch99_incremental_rate(gen_raw)
+            ch99_rows.append({
+                "htsno": htsno,
+                "hts_digits": digits,
+                "description": parsed_row["description"][:220],
+                "general_rate_raw": gen_raw,
+                "incremental_rate_pct": float(round(ch99_rate * 100, 4)) if ch99_rate is not None else None,
+                "is_sec301_9903_88": digits.startswith("990388"),
+                "is_suspension_9902": digits.startswith("9902"),
+            })
+        else:
+            if len(rows) < max(1, min(limit, 50)):
+                rows.append(parsed_row)
+            if primary_row is None and len(digits) >= 8 and mfn_frac is not None:
+                if not q_digits or digits.startswith(q_digits[: min(len(q_digits), 6)]):
+                    primary_row = parsed_row
+
+    # Fallback to first rated non-Ch99 8+ digit row if prefix didn't match (e.g. keyword query)
+    if primary_row is None:
+        for r in rows:
+            if len(r["hts_digits"]) >= 8 and r["general_mfn_pct"] is not None:
+                primary_row = r
+                break
+
+    schedule: USITCRateSchedule | None = None
+    if primary_row is not None:
+        ch99_add_rates = [
+            parse_ch99_incremental_rate(c["general_rate_raw"])
+            for c in ch99_rows
+            if not c["is_suspension_9902"]
+        ]
+        valid_ch99 = [r for r in ch99_add_rates if r is not None and r > 0]
+        max_ch99 = max(valid_ch99) if valid_ch99 else Fraction(0)
+        schedule = USITCRateSchedule(
+            hts_code=primary_row["hts_digits"][:8],
+            description=primary_row["description"],
+            general_mfn_rate=parse_usitc_rate_fraction(primary_row["general_mfn_rate"]),
+            column2_other_rate=parse_usitc_rate_fraction(primary_row["other_rate"]),
+            special_raw=primary_row["special_rate"],
+            special_fta_iso2=frozenset(primary_row["special_fta_iso2"]),
+            ch99_surcharges=tuple(ch99_rows[:12]),
+            max_observed_ch99_add_rate=max_ch99,
+            sec301_footnote_detected=bool(
+                primary_row["sec301_footnote_detected"] or any(c["is_sec301_9903_88"] for c in ch99_rows)
+            ),
+            raw_http_sha256=res["raw_http_sha256"],
+            source_url=url,
+        )
 
     return {
         "ok": True,
         "source": "hts.usitc.gov",
         "query": q,
         "match_count": len(items),
+        "resolved_hts8": schedule.hts8 if schedule else None,
+        "schedule": schedule,
         "rows": rows,
+        "ch99_rows": ch99_rows[:12],
         "raw_http_sha256": res["raw_http_sha256"],
         "fetched_at_utc": res["fetched_at_utc"],
         "url": url,
@@ -185,10 +262,31 @@ def fetch_ecfr_section(title: int, part: str, section: str, *, ecfr_date: str = 
 
 
 def fetch_federal_register(term: str, *, agency: str | None = None, per_page: int = 8, timeout: float = 15.0) -> dict[str, Any]:
-    """Query live Federal Register API for Section 301, CBP revocations, or Drawback notices."""
-    params: list[tuple[str, str]] = [("per_page", str(max(1, min(per_page, 25)))), ("conditions[term]", term)]
+    """Query live Federal Register API with full statutory & procedural metadata fields."""
+    fields = [
+        "document_number",
+        "publication_date",
+        "type",
+        "title",
+        "html_url",
+        "agencies",
+        "action",
+        "cfr_references",
+        "docket_ids",
+        "effective_on",
+        "comments_close_on",
+        "page_length",
+        "significant",
+        "abstract",
+    ]
+    params: list[tuple[str, str]] = [
+        ("per_page", str(max(1, min(per_page, 25)))),
+        ("conditions[term]", term),
+    ]
     if agency:
         params.append(("conditions[agencies][]", agency))
+    for fld in fields:
+        params.append(("fields[]", fld))
     url = f"https://www.federalregister.gov/api/v1/documents.json?{urlencode(params)}"
     res = _http_fetch(url, timeout=timeout)
     if not res.get("ok"):
@@ -201,7 +299,15 @@ def fetch_federal_register(term: str, *, agency: str | None = None, per_page: in
             "type": d.get("type"),
             "title": d.get("title"),
             "html_url": d.get("html_url"),
-            "agencies": [a.get("slug") for a in (d.get("agencies") or []) if isinstance(a, dict)],
+            "action": d.get("action"),
+            "cfr_references": d.get("cfr_references") or [],
+            "docket_ids": d.get("docket_ids") or [],
+            "effective_on": d.get("effective_on"),
+            "comments_close_on": d.get("comments_close_on"),
+            "page_length": d.get("page_length"),
+            "significant": d.get("significant"),
+            "abstract": str(d.get("abstract") or "")[:400],
+            "agencies": [a.get("slug") for a in (d.get("agencies") or []) if isinstance(a, dict) and a.get("slug")],
         }
         for d in (data.get("results") or [])
     ]
@@ -216,6 +322,82 @@ def fetch_federal_register(term: str, *, agency: str | None = None, per_page: in
     }
 
 
+def _extract_latest_xbrl_usd(usgaap: Mapping[str, Any], tag_candidates: tuple[str, ...]) -> dict[str, Any] | None:
+    """Pick the latest audited annual 10-K USD fact from SEC XBRL companyfacts."""
+    for tag in tag_candidates:
+        node = usgaap.get(tag)
+        if not isinstance(node, dict):
+            continue
+        usd_rows = (node.get("units") or {}).get("USD") or []
+        annuals = [
+            r for r in usd_rows
+            if isinstance(r, dict)
+            and r.get("form") in ("10-K", "20-F", "10-K/A")
+            and isinstance(r.get("val"), (int, float))
+            and not isinstance(r.get("val"), bool)
+        ]
+        if annuals:
+            annuals.sort(key=lambda r: (str(r.get("end") or ""), str(r.get("filed") or "")))
+            latest = annuals[-1]
+            return {
+                "xbrl_tag": tag,
+                "val_usd": float(latest["val"]),
+                "fy": latest.get("fy"),
+                "end": latest.get("end"),
+                "filed": latest.get("filed"),
+                "accn": latest.get("accn"),
+            }
+    return None
+
+
+def fetch_sec_xbrl_companyfacts(cik: str, *, timeout: float = 15.0) -> dict[str, Any]:
+    """Fetch audited annual COGS, Revenue & Inventory directly from SEC EDGAR XBRL companyfacts."""
+    cik10 = re.sub(r"\D", "", str(cik or "")).zfill(10)
+    if not cik10 or cik10 == "0000000000":
+        return {"ok": False, "error": "invalid_cik"}
+    url = f"https://data.sec.gov/api/xbrl/companyfacts/CIK{cik10}.json"
+    res = _http_fetch(url, headers={"User-Agent": USER_AGENT_SEC}, timeout=timeout)
+    if not res.get("ok"):
+        return {"ok": False, "source": "data.sec.gov", "error": res.get("error", "xbrl_failed"), "url": url}
+    try:
+        data = json.loads(res["text"])
+    except Exception as exc:
+        return {"ok": False, "source": "data.sec.gov", "error": f"bad_json:{exc}", "url": url}
+
+    usgaap = (data.get("facts") or {}).get("us-gaap") or {}
+    cogs = _extract_latest_xbrl_usd(
+        usgaap,
+        (
+            "CostOfGoodsAndServicesSold",
+            "CostOfRevenue",
+            "CostOfGoodsAndServiceExcludingDepreciationDepletionAndAmortization",
+            "CostOfGoodsSold",
+        ),
+    )
+    rev = _extract_latest_xbrl_usd(
+        usgaap,
+        (
+            "Revenues",
+            "RevenueFromContractWithCustomerExcludingAssessedTax",
+            "SalesRevenueNet",
+        ),
+    )
+    inv = _extract_latest_xbrl_usd(usgaap, ("InventoryNet", "InventoryFinishedGoodsNetOfReserves"))
+    return {
+        "ok": True,
+        "source": "data.sec.gov/api/xbrl/companyfacts",
+        "cik": cik10,
+        "entity_name": data.get("entityName") or "",
+        "xbrl_annual_cogs_usd": cogs["val_usd"] if cogs else None,
+        "xbrl_cogs_tag": cogs["xbrl_tag"] if cogs else None,
+        "xbrl_cogs_fy": cogs["fy"] if cogs else None,
+        "xbrl_annual_revenue_usd": rev["val_usd"] if rev else None,
+        "xbrl_inventory_net_usd": inv["val_usd"] if inv else None,
+        "raw_http_sha256": res["raw_http_sha256"],
+        "url": url,
+    }
+
+
 def fetch_sec_edgar_tariff_filers(
     query: str = '"Section 301" "tariff" "China"',
     *,
@@ -223,9 +405,10 @@ def fetch_sec_edgar_tariff_filers(
     start_dt: str = "2025-01-01",
     end_dt: str = "2026-12-31",
     limit: int = 8,
+    enrich_xbrl: bool = True,
     timeout: float = 15.0,
 ) -> dict[str, Any]:
-    """Query live SEC EDGAR Full-Text Search for US public filers disclosing tariffs or drawback."""
+    """Query live SEC EDGAR Full-Text Search & enrich top filers with submissions + XBRL audited financials."""
     url = (
         "https://efts.sec.gov/LATEST/search-index?"
         + urlencode({"q": query, "forms": forms, "dateRange": "custom", "startdt": start_dt, "enddt": end_dt})
@@ -252,11 +435,15 @@ def fetch_sec_edgar_tariff_filers(
             "file_date": src.get("file_date"),
             "adsh": src.get("adsh"),
             "sec_submissions_url": f"https://data.sec.gov/submissions/CIK{cik}.json",
+            "xbrl_annual_cogs_usd": None,
+            "xbrl_annual_revenue_usd": None,
+            "xbrl_inventory_net_usd": None,
+            "imported_cogs_share_status": "requires_client_cbp_itrac_or_7501",
         })
         if len(filers) >= limit:
             break
 
-    # Enrich top filers with official website/SIC/state from data.sec.gov (polite bounded 3 calls)
+    # Polite bounded enrichment (top 3 filers): submissions metadata + XBRL audited financials
     for f in filers[:3]:
         sub = _http_fetch(f["sec_submissions_url"], headers={"User-Agent": USER_AGENT_SEC}, timeout=timeout)
         if sub.get("ok"):
@@ -270,6 +457,15 @@ def fetch_sec_edgar_tariff_filers(
                 f["submissions_sha256"] = sub["raw_http_sha256"]
             except Exception:
                 pass
+        if enrich_xbrl:
+            cf = fetch_sec_xbrl_companyfacts(f["cik"], timeout=timeout)
+            if cf.get("ok"):
+                f["xbrl_annual_cogs_usd"] = cf.get("xbrl_annual_cogs_usd")
+                f["xbrl_cogs_tag"] = cf.get("xbrl_cogs_tag")
+                f["xbrl_cogs_fy"] = cf.get("xbrl_cogs_fy")
+                f["xbrl_annual_revenue_usd"] = cf.get("xbrl_annual_revenue_usd")
+                f["xbrl_inventory_net_usd"] = cf.get("xbrl_inventory_net_usd")
+                f["xbrl_sha256"] = cf.get("raw_http_sha256")
 
     return {
         "ok": True,
@@ -283,14 +479,151 @@ def fetch_sec_edgar_tariff_filers(
     }
 
 
+def fetch_sam_opportunity_detail(notice_id: str, *, timeout: float = 12.0) -> dict[str, Any]:
+    """Fetch full SAM.gov v2 opportunity detail (real NAICS, PSC, POC email, solicitation#, award)."""
+    nid = str(notice_id or "").strip()
+    if not nid:
+        return {"ok": False, "error": "empty_notice_id"}
+    url = f"https://sam.gov/api/prod/opps/v2/opportunities/{quote(nid, safe='')}"
+    res = _http_fetch(url, timeout=timeout)
+    if not res.get("ok"):
+        return {"ok": False, "source": "sam.gov", "error": res.get("error", "sam_detail_failed"), "url": url}
+    try:
+        raw = json.loads(res["text"])
+    except Exception as exc:
+        return {"ok": False, "source": "sam.gov", "error": f"bad_json:{exc}", "url": url}
+    d2 = raw.get("data2") if isinstance(raw.get("data2"), dict) else raw
+    naics_code = ""
+    naics_list = d2.get("naics") or []
+    if isinstance(naics_list, list) and naics_list:
+        first = naics_list[0]
+        if isinstance(first, dict):
+            codes = first.get("code")
+            if isinstance(codes, list) and codes:
+                naics_code = str(codes[0])
+            elif codes:
+                naics_code = str(codes)
+        else:
+            naics_code = str(first)
+    psc_code = str(d2.get("classificationCode") or "").strip()
+    sol_num = str(d2.get("solicitationNumber") or "").strip()
+    sol_obj = d2.get("solicitation") if isinstance(d2.get("solicitation"), dict) else {}
+    set_aside = str(sol_obj.get("setAside") or "").strip()
+    pocs = d2.get("pointOfContact") or []
+    poc_email = ""
+    poc_name = ""
+    if isinstance(pocs, list) and pocs and isinstance(pocs[0], dict):
+        poc_email = str(pocs[0].get("email") or "").strip()
+        poc_name = str(pocs[0].get("fullName") or "").strip()
+    award = d2.get("award") if isinstance(d2.get("award"), dict) else {}
+    award_amt = parse_optional_fraction(award.get("amount"))
+    return {
+        "ok": True,
+        "notice_id": nid,
+        "naics_code": naics_code,
+        "psc_code": psc_code,
+        "solicitation_number": sol_num,
+        "set_aside": set_aside,
+        "point_of_contact_email": poc_email,
+        "point_of_contact_name": poc_name,
+        "published_award_amount_usd": award_amt,
+        "raw_http_sha256": res["raw_http_sha256"],
+        "url": url,
+    }
+
+
+def fetch_usaspending_benchmarks(
+    *,
+    naics_code: str = "",
+    psc_code: str = "",
+    keyword: str = "",
+    limit: int = 6,
+    timeout: float = 15.0,
+) -> dict[str, Any]:
+    """Query live US Treasury USASpending API v2 for real historical contract awards & incumbent recipients."""
+    filters: dict[str, Any] = {
+        "time_period": [{"start_date": "2024-01-01", "end_date": "2026-12-31"}],
+        "award_type_codes": ["A", "B", "C", "D"],
+    }
+    naics_clean = re.sub(r"\D", "", str(naics_code or ""))
+    psc_clean = re.sub(r"[^A-Za-z0-9]", "", str(psc_code or "")).upper()
+    if naics_clean:
+        filters["naics_codes"] = [naics_clean]
+    if psc_clean:
+        filters["psc_codes"] = [psc_clean]
+    if not naics_clean and not psc_clean:
+        kw = str(keyword or "").strip()
+        if not kw:
+            return {"ok": False, "error": "missing_filter"}
+        filters["keywords"] = [kw]
+
+    url = "https://api.usaspending.gov/api/v2/search/spending_by_award/"
+    body = json.dumps({
+        "fields": ["Award ID", "Recipient Name", "Award Amount", "Awarding Agency", "Start Date", "Description"],
+        "filters": filters,
+        "limit": max(1, min(limit, 20)),
+        "page": 1,
+        "sort": "Award Amount",
+        "order": "desc",
+    }).encode("utf-8")
+    res = _http_fetch(
+        url,
+        method="POST",
+        body=body,
+        headers={"Content-Type": "application/json", "Accept": "application/json"},
+        timeout=timeout,
+    )
+    if not res.get("ok"):
+        return {"ok": False, "source": "api.usaspending.gov", "error": res.get("error", "usaspending_failed"), "url": url}
+    try:
+        data = json.loads(res["text"])
+    except Exception as exc:
+        return {"ok": False, "source": "api.usaspending.gov", "error": f"bad_json:{exc}", "url": url}
+
+    results = data.get("results") or []
+    amounts = [
+        float(r["Award Amount"])
+        for r in results
+        if isinstance(r, dict)
+        and isinstance(r.get("Award Amount"), (int, float))
+        and not isinstance(r.get("Award Amount"), bool)
+        and float(r["Award Amount"]) > 0
+    ]
+    top_incumbents = [
+        {
+            "award_id": r.get("Award ID"),
+            "recipient_name": r.get("Recipient Name"),
+            "award_amount_usd": float(r["Award Amount"]) if isinstance(r.get("Award Amount"), (int, float)) else None,
+            "agency": r.get("Awarding Agency"),
+            "start_date": r.get("Start Date"),
+        }
+        for r in results[:3]
+        if isinstance(r, dict)
+    ]
+    return {
+        "ok": True,
+        "source": "api.usaspending.gov",
+        "filter_naics": naics_clean or None,
+        "filter_psc": psc_clean or None,
+        "award_count": len(amounts),
+        "median_award_usd": round(float(median(amounts)), 2) if amounts else None,
+        "min_award_usd": round(min(amounts), 2) if amounts else None,
+        "max_award_usd": round(max(amounts), 2) if amounts else None,
+        "top_incumbents": top_incumbents,
+        "raw_http_sha256": res["raw_http_sha256"],
+        "url": url,
+    }
+
+
 def fetch_sam_gov_rfi_opportunities(
     query: str = "sensor OR router OR battery OR inverter OR hardware",
     *,
     notice_types: str = "r,p,o",
     size: int = 8,
+    enrich_details: bool = True,
     timeout: float = 15.0,
 ) -> dict[str, Any]:
-    """Fetch live active SAM.gov Sources Sought / Presolicitations / Solicitations."""
+    """Fetch live active SAM.gov opportunities enriched with real NAICS/PSC/POC & USASpending history (ZERO synthetic prices)."""
     url = (
         "https://sam.gov/api/prod/sgs/v1/search/?"
         + urlencode(
@@ -311,7 +644,9 @@ def fetch_sam_gov_rfi_opportunities(
     data = json.loads(res["text"])
     raw_results = (data.get("_embedded") or {}).get("results") or []
     opps: list[GovConOpportunity] = []
-    for r in raw_results:
+    usaspending_cache: dict[tuple[str, str], dict[str, Any]] = {}
+
+    for idx, r in enumerate(raw_results):
         oid = str(r.get("_id") or "")
         ntype = str((r.get("type") or {}).get("value") or r.get("type") or "")
         org = ""
@@ -324,6 +659,44 @@ def fetch_sam_gov_rfi_opportunities(
             naics_val = str(naics[0].get("code") if isinstance(naics[0], dict) else naics[0])
         elif naics:
             naics_val = str(naics)
+
+        psc_val = str(r.get("psc") or "").strip()
+        sol_num = str(r.get("solicitationNumber") or "").strip()
+        set_aside = str(r.get("setAside") or "").strip()
+        poc_email = ""
+        poc_name = ""
+        award_obj = r.get("award") if isinstance(r.get("award"), dict) else {}
+        published_award_usd = parse_optional_fraction(award_obj.get("amount"))
+
+        # Enrich top 4 notices with full SAM.gov v2 detail (real NAICS/PSC/POC/award)
+        if enrich_details and oid and idx < 4:
+            det = fetch_sam_opportunity_detail(oid, timeout=min(timeout, 12.0))
+            if det.get("ok"):
+                naics_val = det.get("naics_code") or naics_val
+                psc_val = det.get("psc_code") or psc_val
+                sol_num = det.get("solicitation_number") or sol_num
+                set_aside = det.get("set_aside") or set_aside
+                poc_email = det.get("point_of_contact_email") or ""
+                poc_name = det.get("point_of_contact_name") or ""
+                if det.get("published_award_amount_usd") is not None:
+                    published_award_usd = det["published_award_amount_usd"]
+
+        usa_bench: dict[str, Any] = {}
+        if enrich_details and (naics_val or psc_val) and idx < 4:
+            cache_key = (naics_val, psc_val)
+            if cache_key not in usaspending_cache:
+                bench_res = fetch_usaspending_benchmarks(
+                    naics_code=naics_val,
+                    psc_code=psc_val,
+                    limit=5,
+                    timeout=min(timeout, 12.0),
+                )
+                # If joint NAICS+PSC returned 0 awards, retry on NAICS alone for broader Treasury history
+                if bench_res.get("ok") and bench_res.get("award_count") == 0 and naics_val and psc_val:
+                    bench_res = fetch_usaspending_benchmarks(naics_code=naics_val, limit=5, timeout=min(timeout, 12.0))
+                usaspending_cache[cache_key] = bench_res if bench_res.get("ok") else {}
+            usa_bench = usaspending_cache[cache_key]
+
         opps.append(
             GovConOpportunity(
                 notice_id=oid,
@@ -332,12 +705,20 @@ def fetch_sam_gov_rfi_opportunities(
                 title=str(r.get("title") or "").strip(),
                 agency=org or "US Federal Agency",
                 naics_or_cpv=naics_val,
-                estimated_value_usd=Fraction(500000),  # Floor estimate when SAM hides IGCE
+                estimated_value_usd=published_award_usd,
                 deadline=str(r.get("responseDate") or ""),
                 taa_required=True,
-                incumbent_benchmark_unit_usd=Fraction(1000),
-                our_landed_taa_unit_usd=Fraction(520),
+                incumbent_benchmark_unit_usd=None,
+                our_landed_taa_unit_usd=None,
                 url=f"https://sam.gov/opp/{oid}/view" if oid else "https://sam.gov",
+                published_value_native=published_award_usd,
+                published_currency="USD" if published_award_usd is not None else "",
+                solicitation_number=sol_num,
+                psc_code=psc_val,
+                set_aside=set_aside,
+                point_of_contact_email=poc_email,
+                point_of_contact_name=poc_name,
+                usaspending_benchmark=usa_bench,
             )
         )
     return {
@@ -351,15 +732,35 @@ def fetch_sam_gov_rfi_opportunities(
     }
 
 
+def _first_localized_str(val: Any) -> str:
+    if isinstance(val, dict):
+        return str(val.get("eng") or next(iter(val.values()), ""))
+    if isinstance(val, list) and val:
+        return _first_localized_str(val[0])
+    return str(val or "")
+
+
 def fetch_eu_ted_tenders(
     *,
-    query: str = "publication-date >= 20261101",
+    query: str = "publication-date >= 20261101 AND estimated-value-proc > 0",
     limit: int = 5,
     timeout: float = 15.0,
 ) -> dict[str, Any]:
-    """Fetch live active EU TED v3 public procurement tenders."""
+    """Fetch live EU TED v3 tenders with real published procedure values & currencies (ZERO synthetic fallbacks)."""
     url = "https://api.ted.europa.eu/v3/notices/search"
-    payload = json.dumps({"query": query, "fields": ["ND", "TI", "CY", "PD"], "limit": max(1, min(limit, 20))}).encode()
+    fields = [
+        "ND",
+        "CY",
+        "PD",
+        "notice-title",
+        "classification-cpv",
+        "estimated-value-proc",
+        "estimated-value-cur-proc",
+        "buyer-name",
+        "deadline-receipt-tender-date-lot",
+        "notice-type",
+    ]
+    payload = json.dumps({"query": query, "fields": fields, "limit": max(1, min(limit, 20))}).encode()
     res = _http_fetch(
         url,
         method="POST",
@@ -373,27 +774,40 @@ def fetch_eu_ted_tenders(
     notices = data.get("notices") or []
     opps: list[GovConOpportunity] = []
     for n in notices:
-        ti = n.get("TI") or {}
-        if isinstance(ti, dict):
-            title = str(ti.get("eng") or next(iter(ti.values()), ""))
-        else:
-            title = str(ti)
-        nd = str(n.get("ND") or "")
+        title = _first_localized_str(n.get("notice-title"))
+        buyer = _first_localized_str(n.get("buyer-name"))
+        nd = str(n.get("ND") or n.get("publication-number") or "")
+        cpv_raw = n.get("classification-cpv")
+        cpv = str(cpv_raw[0]) if isinstance(cpv_raw, list) and cpv_raw else str(cpv_raw or "")
+        cur_raw = n.get("estimated-value-cur-proc")
+        currency = str(cur_raw[0] if isinstance(cur_raw, list) and cur_raw else (cur_raw or "")).strip().upper()
+        val_raw = n.get("estimated-value-proc")
+        if isinstance(val_raw, list) and val_raw:
+            val_raw = val_raw[0]
+        published_val = parse_optional_fraction(val_raw)
+        est_usd = published_val if (published_val is not None and currency == "USD") else None
+        dl_raw = n.get("deadline-receipt-tender-date-lot")
+        deadline = str(dl_raw[0] if isinstance(dl_raw, list) and dl_raw else (dl_raw or n.get("PD") or ""))
+        ntype = str(n.get("notice-type") or "EU Contract Notice")
+
         opps.append(
             GovConOpportunity(
                 notice_id=nd,
                 source="EU_TED",
-                notice_type="EU Contract Notice",
-                title=title[:220],
-                agency="EU Public Contracting Authority",
-                naics_or_cpv=str(n.get("CY") or ""),
-                estimated_value_usd=Fraction(750000),
-                deadline=str(n.get("PD") or ""),
+                notice_type=ntype,
+                title=title[:220] or f"EU TED Notice {nd}",
+                agency=buyer[:140] or "EU Public Contracting Authority",
+                naics_or_cpv=cpv,
+                estimated_value_usd=est_usd,
+                deadline=deadline,
                 taa_required=True,
-                incumbent_benchmark_unit_usd=Fraction(1000),
-                our_landed_taa_unit_usd=Fraction(540),
+                incumbent_benchmark_unit_usd=None,
+                our_landed_taa_unit_usd=None,
                 assembly_origin_iso2="PL",
                 url=f"https://ted.europa.eu/en/notice/-/detail/{nd}" if nd else "https://ted.europa.eu",
+                published_value_native=published_val,
+                published_currency=currency,
+                raw_metadata={"country_codes": (n.get("CY") or [])[:3] if isinstance(n.get("CY"), list) else n.get("CY")},
             )
         )
     return {
@@ -405,6 +819,49 @@ def fetch_eu_ted_tenders(
         "fetched_at_utc": res["fetched_at_utc"],
         "url": url,
     }
+
+
+def dispatch_verified_dossier_via_resend(
+    *,
+    to_email: str,
+    subject: str,
+    markdown_body: str,
+    idempotency_key: str,
+    timeout: float = 15.0,
+) -> dict[str, Any]:
+    """Send an audited SEC EDGAR drawback/tariff dossier via Resend API once G-38 custom DNS domain is unlocked."""
+    api_key = os.environ.get("RESEND_API_KEY", "").strip()
+    from_email = os.environ.get("RESEND_FROM_EMAIL", "").strip()
+    if not api_key or not from_email or from_email.lower().endswith("@resend.dev"):
+        return {
+            "ok": False,
+            "blocked_by_hard_gate": "G-38",
+            "reason": "requires_verified_custom_resend_domain_and_licensed_broker_19cfr111",
+        }
+    recipient = str(to_email or "").strip()
+    if "@" not in recipient:
+        return {"ok": False, "error": "invalid_recipient_email"}
+    url = "https://api.resend.com/emails"
+    payload = json.dumps({
+        "from": from_email,
+        "to": [recipient],
+        "subject": subject[:180],
+        "text": markdown_body,
+    }).encode("utf-8")
+    res = _http_fetch(
+        url,
+        method="POST",
+        body=payload,
+        headers={
+            "Authorization": f"Bearer {api_key}",
+            "Content-Type": "application/json",
+            "Idempotency-Key": idempotency_key,
+        },
+        timeout=timeout,
+    )
+    if not res.get("ok"):
+        return {"ok": False, "source": "api.resend.com", "http_status": res.get("http_status"), "error": res.get("error")}
+    return {"ok": True, "source": "api.resend.com", "response": json.loads(res["text"])}
 
 
 def load_bazaar_key() -> str:

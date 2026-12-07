@@ -1,29 +1,31 @@
-# Sovereign Tariff Fleet (`sovereign-tariff-fleet`)
+# Sovereign Tariff Fleet (`sovereign-tariff-fleet` v2.0.0)
 
-Formal Z3 statutory compiler, `19 U.S.C. § 1313(j)(2)` substitution duty-drawback matcher, US FTZ (`19 CFR § 146.65`) inverted-tariff solver, WTO Customs Valuation Art. 8(1)(c) hardware-intelligence decoupler, and TAA (`48 CFR § 25.4`) pre-solicitation `SAM.gov` / `EU TED` procurement arbitrage MCP.
+Formal symbolic Z3 SMT/Optimize customs compiler, `19 U.S.C. § 1313(j)(2)` substitution duty-drawback matcher, US FTZ (`19 CFR § 146.65`) inverted-tariff solver, coupled USMCA/FTA RVC × WTO Customs Valuation Art. 8(1)(c) hardware-intelligence decoupler, and TAA (`48 CFR § 25.4`) pre-solicitation `SAM.gov` + `USASpending` + `EU TED v3` procurement arbitrage MCP.
 
-> **Disclaimer**: Deterministic analytical mathematical compliance software grounded in live official USITC HTS, eCFR, SEC EDGAR, Federal Register, SAM.gov, and EU TED feeds. Designed exclusively for licensed customs brokers, trade counsel, and certified procurement teams (non-UPL).
+> **Zero-Fabrication & Non-UPL Boundary**: v2.0.0 eliminates all synthetic fallback lots, placeholder bid prices, and static ratio tables. Every statutory output is derived exclusively from live official USITC HTS/Ch.99, eCFR, SEC EDGAR EFTS/XBRL, Federal Register, SAM.gov Detail, USASpending, and EU TED v3 feeds plus caller-supplied CBP Form 7501 lots or BOMs (emitting `null` when upstream/caller figures are absent). Designed exclusively for licensed customs brokers (`19 CFR § 111`), trade counsel (`28 U.S.C. § 1581`), and certified procurement teams.
 
-## Capabilities
+## Capabilities (v2.0.0)
 
 1. **Stage 1 — Substitution Unused Merchandise Drawback (`19 U.S.C. § 1313(j)(2)`)**:
-   - Z3 SMT & exact-`Fraction` LP solver enforcing 8-digit HTSUS matching, 5-year statutory clock (`19 CFR § 190.32`), unused-in-US verification, documented possession/transfer chains & `§ 190.82` waivers (`19 CFR § 190.33(b)`), `99%` lesser-of-two per-unit averaging, and mandatory exclusions for AD/CVD and Section 232 (`19 CFR § 190.3(b)`).
-2. **Stage 2 — Z3 Tariff-Tree & Origin-Split Inverter (`19 CFR §§ 102, 146.65, 182`)**:
-   - Optimizes multi-component BOMs across US Foreign-Trade Zones (strictly enforcing Privileged Foreign status for Section 301 components), USMCA / bilateral FTAs (Tariff Shift + RVC + physical factory substance anti-sham check), and WTO Art. 8(1)(c) software/AI decoupling.
-3. **Stage 3 — TAA Pre-Solicitation RFI Capture & Bid-Cliff Compiler (`48 CFR § 25.4`)**:
-   - Monitors active `SAM.gov` Sources Sought / Presolicitation RFIs and `EU TED` notices, proves Trade Agreements Act designated-country eligibility, and outputs FAR-15 bid-cliff pricing margins.
-4. **Stage 4 — Post-*Loper Bright* Regulatory Shock & Corridor Syndicate**:
-   - Scores `Federal Register` Section 301 / CBP ruling modification notices alongside `SEC EDGAR` 10-K/10-Q tariff & drawback filers.
+   - Symbolic Z3 SMT (`z3.Int`, `z3.Real`, `z3.Bool`, `z3.Optimize`, `unsat_core=True`) and exact-`Fraction` pure-LIA global bipartite matcher enforcing 8-digit HTSUS equality, 5-year statutory window (`19 CFR § 190.32`), unused-in-US status, possession/transfer chains & `§ 190.82` waivers (`19 CFR § 190.33(b)`), `99%` lesser-of-two per-unit averaging, and mandatory exclusions for AD/CVD and Section 232 (`19 CFR § 190.3(b)`).
+   - In live scan mode without CBP Form 7501 lots, solves the live USITC statutory drawback recovery frontier in basis points (`total_recoverable_refund_usd: null`).
+2. **Stage 2 — Joint Z3 Tariff-Tree, Coupled RVC × WTO Art. 8(1)(c) & FTZ Inverter (`19 CFR §§ 102, 146.65, 182`)**:
+   - Jointly optimizes declared customs hardware valuation under WTO Art. 8(1)(c) and USMCA/FTA Regional Value Content (automatically discovering optimal partial decoupling when full software decoupling would breach RVC), strictly enforces USITC Special FTA indicators (`S`, `SG`, `KR`, `AU`, etc.), and optimizes per-component US FTZ `NPF`/`PF` elections (`19 CFR § 146.65`, locking `PF` on Section 301 / AD-CVD parts and protecting non-inverted low-MFN parts).
+3. **Stage 3 — Live `SAM.gov` Detail + `USASpending` + `EU TED v3` TAA Arbitrage (`48 CFR § 25.4`)**:
+   - Enriches active `SAM.gov` RFIs/Solicitations with real primary NAICS, PSC, solicitation numbers, and contracting-officer POCs, pairs them with live US Treasury `USASpending` historical contract award medians/incumbents, ingests real published `EU TED v3` procedure values/currencies, and runs a Z3 FAR-15 bid-cliff optimizer when real landed cost & benchmark quotes are provided (`null` otherwise).
+4. **Stage 4 — Structured Federal Register *Loper Bright* Classifier & SEC EDGAR XBRL Corridor Engine**:
+   - Classifies `Federal Register` notices using official agency authorities, `cfr_references`, `docket_ids`, `page_length`, and live comment/effective deadlines paired with `SEC EDGAR` XBRL audited annual COGS/Revenue/Inventory (`data.sec.gov/api/xbrl/companyfacts`) and USITC/Z3 corridor rates.
 
 ## Quickstart (CLI & Stdio MCP)
 
 ```bash
-pip install sovereign-tariff-fleet
+pip install "git+https://github.com/pjrpjr/sovereign-tariff-fleet.git"
 # Optional full Z3 SMT solver support (runs pure-stdlib exact-Fraction fallback without extras):
 pip install "sovereign-tariff-fleet[z3]"
 
-# Instant live 4-stage X-Ray across USITC HTS, SEC EDGAR, SAM.gov, EU TED, Federal Register
-tariff-xray 8504.40
+# Live 4-stage X-Ray across USITC HTS/Ch.99, SEC EDGAR XBRL, SAM.gov+USASpending, EU TED v3, Federal Register
+tariff-xray 8507.60
+tariff-xray 8541.43 --bom-json my_bom.json --lots-json my_cbp7501_lots.json
 
 # Run as zero-dependency stdio MCP server
 sovereign-tariff-fleet --mcp-stdio
@@ -31,8 +33,8 @@ sovereign-tariff-fleet --mcp-stdio
 
 ## Live Hosted Clearing, Registries & Prospect Dossiers
 
-- **Portal & Release**: https://pjrpjr.github.io/sovereign-tariff-fleet/ · https://github.com/pjrpjr/sovereign-tariff-fleet/releases/tag/v1.0.0
-- **Official MCP Registry**: `io.github.pjrpjr/sovereign-tariff-fleet@1.0.0` (`https://registry.modelcontextprotocol.io/v0.1/servers?search=sovereign-tariff-fleet`)
+- **Portal & Release**: https://pjrpjr.github.io/sovereign-tariff-fleet/ · https://github.com/pjrpjr/sovereign-tariff-fleet
+- **Official MCP Registry**: `io.github.pjrpjr/sovereign-tariff-fleet@2.0.0` (`https://registry.modelcontextprotocol.io/v0.1/servers?search=sovereign-tariff-fleet`)
 - **Causal Bazaar x402 Streamable HTTP Endpoints** (`eip155:8453` Base Mainnet USDC, `10%` ArchiveCache repeat pricing, `$0` fail-closed):
   - `z3_hts_tariff_drawback_inverter_live` (`$0.25`): `https://bazaar.fastmesh.dev/x402/cards/z3_hts_tariff_drawback_inverter_live/mcp` ([card](https://bazaar.fastmesh.dev/card/z3_hts_tariff_drawback_inverter_live))
   - `crossborder_rfi_taa_arbitrage_fleet_live` (`$0.50`): `https://bazaar.fastmesh.dev/x402/cards/crossborder_rfi_taa_arbitrage_fleet_live/mcp` ([card](https://bazaar.fastmesh.dev/card/crossborder_rfi_taa_arbitrage_fleet_live))

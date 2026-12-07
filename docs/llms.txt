@@ -1,11 +1,10 @@
-# Sovereign Tariff & RFP Arbitrage Fleet (`sovereign-tariff-fleet`)
+# Sovereign Tariff & RFP Arbitrage Fleet (`sovereign-tariff-fleet` v2.0.0)
 
-> Deterministic statutory US/EU customs tariff-tree inverter (`z3` + exact `Fraction`), `19 U.S.C. § 1313(j)(2)` substitution duty-drawback matcher, US FTZ (`19 CFR § 146.65`) inverted-tariff solver, WTO Art. 8(1)(c) hardware-intelligence decoupler, and TAA (`48 CFR § 25.4`) pre-solicitation `SAM.gov` / `EU TED` procurement arbitrage MCP.
+> Symbolic Z3 SMT/Optimize US/EU customs tariff-tree inverter (`z3-solver` + exact `Fraction`), `19 U.S.C. § 1313(j)(2)` substitution duty-drawback matcher, US FTZ (`19 CFR § 146.65`) inverted-tariff solver, coupled USMCA RVC × WTO Art. 8(1)(c) hardware-intelligence decoupler, and TAA (`48 CFR § 25.4`) `SAM.gov` Detail + `USASpending` + `EU TED v3` procurement arbitrage MCP (zero synthetic fallback numbers).
 
 - Portal: https://pjrpjr.github.io/sovereign-tariff-fleet/
 - GitHub (MIT): https://github.com/pjrpjr/sovereign-tariff-fleet
-- Release: https://github.com/pjrpjr/sovereign-tariff-fleet/releases/tag/v1.0.0
-- Official MCP Registry: `io.github.pjrpjr/sovereign-tariff-fleet@1.0.0` (`https://registry.modelcontextprotocol.io/v0.1/servers?search=sovereign-tariff-fleet`)
+- Official MCP Registry: `io.github.pjrpjr/sovereign-tariff-fleet` (`https://registry.modelcontextprotocol.io/v0.1/servers?search=sovereign-tariff-fleet`)
 
 ## Live x402 Streamable HTTP MCP Endpoints (`eip155:8453` Base Mainnet USDC)
 
