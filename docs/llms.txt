@@ -1,4 +1,4 @@
-# Sovereign Tariff & RFP Arbitrage Fleet (`sovereign-tariff-fleet` v2.0.0)
+# Sovereign Tariff & RFP Arbitrage Fleet (`sovereign-tariff-fleet` v2.1.0)
 
 > Symbolic Z3 SMT/Optimize US/EU customs tariff-tree inverter (`z3-solver` + exact `Fraction`), `19 U.S.C. § 1313(j)(2)` substitution duty-drawback matcher, US FTZ (`19 CFR § 146.65`) inverted-tariff solver, coupled USMCA RVC × WTO Art. 8(1)(c) hardware-intelligence decoupler, and TAA (`48 CFR § 25.4`) `SAM.gov` Detail + `USASpending` + `EU TED v3` procurement arbitrage MCP (zero synthetic fallback numbers).
 

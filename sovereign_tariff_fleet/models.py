@@ -203,8 +203,16 @@ def originating_territory_for_hub(hub_iso2: str, destination_iso2: str = "US") -
 
 
 _CH99_COUNTRY_PATTERNS: tuple[tuple[re.Pattern[str], frozenset[str]], ...] = (
+    (re.compile(r"\bhong\s+kong\b", re.I), frozenset({"HK"})),
     (re.compile(r"\b(?:people'?s\s+republic\s+of\s+)?china\b", re.I), frozenset({"CN"})),
-    (re.compile(r"\bmember\s+nations?\s+of\s+the\s+european\s+union\b|\beuropean\s+union\b", re.I), EU27_ISO2),
+    (
+        re.compile(
+            r"\bmember\s+(?:nations?|states?)\s+of\s+the\s+european\s+union\b"
+            r"|\beuropean\s+union(?:\s+member\s+country)?\b",
+            re.I,
+        ),
+        EU27_ISO2,
+    ),
     (re.compile(r"\bunited\s+kingdom\b", re.I), frozenset({"GB"})),
     (re.compile(r"\bsouth\s+korea\b|\brepublic\s+of\s+korea\b", re.I), frozenset({"KR"})),
     (re.compile(r"\bjapan\b", re.I), frozenset({"JP"})),
@@ -214,19 +222,59 @@ _CH99_COUNTRY_PATTERNS: tuple[tuple[re.Pattern[str], frozenset[str]], ...] = (
     (re.compile(r"\bmexico\b", re.I), frozenset({"MX"})),
     (re.compile(r"\bcanada\b", re.I), frozenset({"CA"})),
     (re.compile(r"\brussia(?:n\s+federation)?\b", re.I), frozenset({"RU"})),
+    (re.compile(r"\bvietnam\b", re.I), frozenset({"VN"})),
+    (re.compile(r"\bsingapore\b", re.I), frozenset({"SG"})),
+    (re.compile(r"\bmalaysia\b", re.I), frozenset({"MY"})),
+    (re.compile(r"\bthailand\b", re.I), frozenset({"TH"})),
+    (re.compile(r"\bindonesia\b", re.I), frozenset({"ID"})),
+    (re.compile(r"\bindia\b", re.I), frozenset({"IN"})),
+    (re.compile(r"\bbrazil\b", re.I), frozenset({"BR"})),
+    (re.compile(r"\baustralia\b", re.I), frozenset({"AU"})),
+    (re.compile(r"\bnicaragua\b", re.I), frozenset({"NI"})),
+    (re.compile(r"\bargentina\b", re.I), frozenset({"AR"})),
+    (re.compile(r"\bcolombia\b", re.I), frozenset({"CO"})),
+    (re.compile(r"\bchile\b", re.I), frozenset({"CL"})),
+    (re.compile(r"\bperu\b", re.I), frozenset({"PE"})),
+    (re.compile(r"\bisrael\b", re.I), frozenset({"IL"})),
+    (re.compile(r"\bjordan\b", re.I), frozenset({"JO"})),
+    (re.compile(r"\bmorocco\b", re.I), frozenset({"MA"})),
+    (re.compile(r"\boman\b", re.I), frozenset({"OM"})),
+    (re.compile(r"\bpanama\b", re.I), frozenset({"PA"})),
+    (re.compile(r"\bbahrain\b", re.I), frozenset({"BH"})),
+    (re.compile(r"\bcosta\s+rica\b", re.I), frozenset({"CR"})),
+    (re.compile(r"\bdominican\s+republic\b", re.I), frozenset({"DO"})),
+    (re.compile(r"\bel\s+salvador\b", re.I), frozenset({"SV"})),
+    (re.compile(r"\bguatemala\b", re.I), frozenset({"GT"})),
+    (re.compile(r"\bhonduras\b", re.I), frozenset({"HN"})),
+    (re.compile(r"\bnorway\b", re.I), frozenset({"NO"})),
+    (re.compile(r"\bnew\s+zealand\b", re.I), frozenset({"NZ"})),
+    (re.compile(r"\bturkey\b|\bt[uü]rkiye\b", re.I), frozenset({"TR"})),
+    (re.compile(r"\bphilippines\b", re.I), frozenset({"PH"})),
 )
 
 
 def _extract_ch99_named_countries(description: str) -> frozenset[str]:
-    """Extract countries named in a Ch.99 'product of ...' clause."""
-    m = re.search(r"\b(?:articles?\s+)?(?:that\s+are\s+)?(?:the\s+)?products?\s+of\s+([^;]+)", description, re.I)
+    """Extract countries named in a Ch.99 'product of ...' or 'of <country>' clause."""
+    m = re.search(
+        r"\b(?:articles?\s+)?(?:that\s+are\s+)?(?:the\s+)?products?\s+of\s+([^;.\n]+)",
+        description,
+        re.I,
+    )
+    if not m:
+        # Handle headings like "parts of passenger vehicles and light trucks of the United Kingdom"
+        m = re.search(r"\b(?:vehicles|trucks|parts|articles)\s+of\s+(?:the\s+)?([A-Z][^,;.\n]+)", description)
     if not m:
         return frozenset()
     clause = m.group(1)
+    # Trim trailing "as provided for in ..." or "with an ad valorem ..."
+    clause = re.split(r"\b(?:as\s+provided|as\s+specified|with\s+an\s+ad\s+valorem|classified\s+in|except\b)", clause, maxsplit=1, flags=re.I)[0]
     found: set[str] = set()
     for pat, iso_set in _CH99_COUNTRY_PATTERNS:
         if pat.search(clause):
             found.update(iso_set)
+    # "Hong Kong, China" refers specifically to Hong Kong SAR, not mainland China alone
+    if "HK" in found and re.search(r"\bhong\s+kong\s*,\s*china\b", clause, re.I) and not re.search(r"\bchina\s+and\s+hong\s+kong\b", clause, re.I):
+        found.discard("CN")
     return frozenset(found)
 
 
@@ -252,8 +300,15 @@ def classify_ch99_entry(
     general_raw: Any,
     special_raw: Any = "",
     primary_hts8: str = "",
+    *,
+    exempt_countries: tuple[str, ...] | list[str] = (),
+    note_ref: str = "",
+    effective_status: str = "active",
+    conditional_end_use: bool = False,
+    conditional_note: str = "",
+    matches_primary_override: bool | None = None,
 ) -> dict[str, Any]:
-    """Classify a live USITC Chapter 99 heading by statutory authority, country scope, drawback & FTZ PF rules."""
+    """Classify a live USITC Chapter 99 heading by statutory authority, country scope, stacking, drawback & FTZ PF rules."""
     digits = normalize_hts(htsno)
     gen_det = parse_ch99_rate_details(general_raw)
     spec_det = parse_ch99_rate_details(special_raw)
@@ -262,61 +317,105 @@ def classify_ch99_entry(
     applies_to_special = bool(
         (spec_rate_frac is not None and spec_rate_frac > 0) or spec_det["specific_duty_text"] is not None
     )
-    matches_primary = _ch99_matches_primary_hts(description, primary_hts8)
+    matches_primary = (
+        bool(matches_primary_override)
+        if matches_primary_override is not None
+        else _ch99_matches_primary_hts(description, primary_hts8)
+    )
     named_iso2 = _extract_ch99_named_countries(description)
+    exempt_set = tuple(sorted({str(c).strip().upper() for c in exempt_countries if str(c).strip()}))
 
     is_suspension_9902 = digits.startswith("9902")
-    is_sec301 = digits.startswith("990388")
-    is_sec232 = digits.startswith(("990380", "990381", "990385"))
+    is_sec301_88 = digits.startswith("990388")
+    is_sec301_91 = digits.startswith(("990391", "990392"))
+    is_sec301_note52 = digits.startswith("990305") and len(digits) >= 8 and 20 <= int(digits[6:8]) <= 84
+    is_sec301_note50_br = digits.startswith("990305") and len(digits) >= 8 and 1 <= int(digits[6:8]) <= 9
+    is_sec232 = digits.startswith(("990380", "990381", "990382", "990385", "990394", "990374", "990376", "990379"))
     is_sec201_solar = digits.startswith("990345")
     is_jp_note5 = digits.startswith("990341")
-    is_ieepa = digits.startswith(("990301", "990302"))
+    is_ru_note30 = digits.startswith("990390")
+    is_ieepa = digits.startswith(("990301", "990302", "990303"))
+
+    has_positive_rate = bool((rate_frac is not None and rate_frac > 0) or gen_det["specific_duty_text"])
+    is_active = effective_status == "active"
 
     if is_suspension_9902:
         program_class = "MTB_9902_SUSPENSION"
+        stacking_group = "NONE"
         country_scope = "NONE"
         scoped_countries: tuple[str, ...] = ()
         drawback_eligible = False
         ftz_pf_mandatory = False
         is_surcharge = False
-    elif is_sec301:
+    elif is_sec301_88 or is_sec301_91:
         program_class = "SECTION_301_CHINA"
+        stacking_group = "SECTION_301_CN"
         country_scope = "CN_ONLY"
         scoped_countries = ("CN",)
         drawback_eligible = True
         ftz_pf_mandatory = True
-        is_surcharge = bool((rate_frac is not None and rate_frac > 0) or gen_det["specific_duty_text"])
+        is_surcharge = has_positive_rate and is_active
+    elif is_sec301_note52:
+        # U.S. Note 52 (9903.05.20-84): Active 2026 multi-economy Section 301 actions (91 FR / 2026-15181)
+        program_class = "SECTION_301_NOTE52_COUNTRY"
+        stacking_group = "SECTION_301_NOTE52"
+        country_scope = "COUNTRY_SPECIFIC" if named_iso2 else "PROCLAMATION_SCOPED"
+        scoped_countries = tuple(sorted(named_iso2))
+        drawback_eligible = True
+        ftz_pf_mandatory = True
+        is_surcharge = has_positive_rate and is_active
+    elif is_sec301_note50_br:
+        program_class = "SECTION_301_BRAZIL_NOTE50"
+        stacking_group = "SECTION_301_COUNTRY"
+        country_scope = "COUNTRY_SPECIFIC"
+        scoped_countries = tuple(sorted(named_iso2)) if named_iso2 else ("BR",)
+        drawback_eligible = True
+        ftz_pf_mandatory = True
+        is_surcharge = has_positive_rate and is_active
     elif is_sec232:
         program_class = "SECTION_232_NATIONAL_SECURITY"
+        stacking_group = "SECTION_232"
         country_scope = "COUNTRY_SPECIFIC" if named_iso2 else "GLOBAL"
         scoped_countries = tuple(sorted(named_iso2))
-        drawback_eligible = False  # 19 CFR 190.3(b) & Proclamations 9704/9705/10895/10896 bar Sec.232 drawback
+        drawback_eligible = False  # 19 CFR 190.3(b) & Section 232 Proclamations bar drawback
         ftz_pf_mandatory = True
-        is_surcharge = bool((rate_frac is not None and rate_frac > 0) or gen_det["specific_duty_text"])
+        is_surcharge = has_positive_rate and is_active
     elif is_jp_note5:
         # Subchapter III U.S. Note 5 (1987 Japan semiconductor sanctions; never China Section 301)
         program_class = "SUBCHAPTER_III_NOTE5_JAPAN"
+        stacking_group = "COUNTRY_SANCTION"
         country_scope = "COUNTRY_SPECIFIC"
         scoped_countries = tuple(sorted(named_iso2)) if named_iso2 else ("JP",)
         drawback_eligible = False
         ftz_pf_mandatory = False
-        is_surcharge = bool((rate_frac is not None and rate_frac > 0) or gen_det["specific_duty_text"])
+        is_surcharge = has_positive_rate and is_active
+    elif is_ru_note30:
+        program_class = "RUSSIA_COLUMN2_NOTE30"
+        stacking_group = "COUNTRY_SANCTION"
+        country_scope = "COUNTRY_SPECIFIC"
+        scoped_countries = tuple(sorted(named_iso2)) if named_iso2 else ("RU",)
+        drawback_eligible = False
+        ftz_pf_mandatory = True
+        is_surcharge = has_positive_rate and is_active
     elif is_sec201_solar:
         program_class = "SECTION_201_OR_NOTE42_SAFEGUARD"
+        stacking_group = "SECTION_201_NOTE42"
         country_scope = "COUNTRY_SPECIFIC" if named_iso2 else "GLOBAL"
         scoped_countries = tuple(sorted(named_iso2))
         drawback_eligible = True
         ftz_pf_mandatory = True
-        is_surcharge = bool((rate_frac is not None and rate_frac > 0) or gen_det["specific_duty_text"])
+        is_surcharge = has_positive_rate and is_active
     elif is_ieepa:
         program_class = "IEEPA_OR_RECIPROCAL_PROCLAMATION"
+        stacking_group = "IEEPA_RECIPROCAL"
         country_scope = "COUNTRY_SPECIFIC" if named_iso2 else "PROCLAMATION_SCOPED"
         scoped_countries = tuple(sorted(named_iso2))
         drawback_eligible = False
         ftz_pf_mandatory = True
-        is_surcharge = bool((rate_frac is not None and rate_frac > 0) or gen_det["specific_duty_text"])
+        is_surcharge = has_positive_rate and is_active
     else:
         program_class = "OTHER_CH99_PROCLAMATION"
+        stacking_group = "OTHER_CH99"
         if named_iso2:
             country_scope = "COUNTRY_SPECIFIC"
             scoped_countries = tuple(sorted(named_iso2))
@@ -328,7 +427,7 @@ def classify_ch99_entry(
             scoped_countries = ()
         drawback_eligible = False
         ftz_pf_mandatory = True
-        is_surcharge = bool((rate_frac is not None and rate_frac > 0) or gen_det["specific_duty_text"])
+        is_surcharge = has_positive_rate and is_active
 
     return {
         "htsno": htsno,
@@ -340,16 +439,44 @@ def classify_ch99_entry(
         "is_additive": gen_det["is_additive"],
         "specific_duty_text": gen_det["specific_duty_text"],
         "program_class": program_class,
+        "stacking_group": stacking_group,
         "country_scope": country_scope,
         "scoped_countries": list(scoped_countries),
+        "exempt_countries": list(exempt_set),
         "applies_to_special_fta": applies_to_special,
         "matches_primary_hts": matches_primary,
         "drawback_eligible": drawback_eligible,
         "ftz_pf_mandatory": ftz_pf_mandatory,
         "is_surcharge": is_surcharge,
-        "is_sec301_9903_88": is_sec301,
+        "is_sec301": bool(is_sec301_88 or is_sec301_91 or is_sec301_note52 or is_sec301_note50_br),
+        "is_sec301_9903_88": is_sec301_88,
+        "is_sec301_9903_91": is_sec301_91,
         "is_suspension_9902": is_suspension_9902,
+        "note_ref": note_ref,
+        "effective_status": effective_status,
+        "conditional_end_use": bool(conditional_end_use),
+        "conditional_note": conditional_note[:220] if conditional_note else "",
     }
+
+
+def _infer_stacking_group(entry: dict[str, Any]) -> str:
+    sg = str(entry.get("stacking_group") or "").strip()
+    if sg:
+        return sg
+    pc = str(entry.get("program_class") or "")
+    if pc == "SECTION_301_CHINA":
+        return "SECTION_301_CN"
+    if pc == "SECTION_301_NOTE52_COUNTRY":
+        return "SECTION_301_NOTE52"
+    if pc == "SECTION_232_NATIONAL_SECURITY":
+        return "SECTION_232"
+    if pc == "SECTION_201_OR_NOTE42_SAFEGUARD":
+        return "SECTION_201_NOTE42"
+    if pc in ("SUBCHAPTER_III_NOTE5_JAPAN", "RUSSIA_COLUMN2_NOTE30"):
+        return "COUNTRY_SANCTION"
+    if pc == "IEEPA_OR_RECIPROCAL_PROCLAMATION":
+        return "IEEPA_RECIPROCAL"
+    return "OTHER_CH99"
 
 
 def compute_ch99_rate_for_hub(
@@ -360,20 +487,32 @@ def compute_ch99_rate_for_hub(
     is_ftz_domestic: bool = False,
     fallback_cn_add_rate: Fraction = Fraction(0),
 ) -> tuple[Fraction, list[str]]:
-    """Compute legally applicable Chapter 99 ad-valorem surcharge for a specific hub ISO-2 or US FTZ domestic entry."""
+    """Compute legally applicable stacked Chapter 99 ad-valorem surcharge for a specific hub ISO-2 or US FTZ domestic entry.
+
+    Within each statutory authority (`stacking_group`), prefers explicit country-specific headings over global catch-alls
+    and takes max(); across distinct stackable authorities (e.g., Section 301 + Section 201/Note 42 or Section 301 +
+    Section 232), sums additively while honoring statutory non-stacking rules (e.g., Note 52(f) exemption when Sec. 232
+    or Note 42 applies).
+    """
     h = hub_iso2.strip().upper()
     if not ch99_surcharges:
         if fallback_cn_add_rate > 0 and (h == "CN" or is_ftz_domestic):
             return fallback_cn_add_rate, ["OBSERVED_CH99_FALLBACK"]
         return Fraction(0), []
 
-    country_specific_hits: list[tuple[Fraction, str]] = []
-    global_hits: list[tuple[Fraction, str]] = []
+    # Per stacking_group: collect country_specific hits vs global/proclamation hits
+    group_country: dict[str, list[tuple[Fraction, str]]] = {}
+    group_global: dict[str, list[tuple[Fraction, str]]] = {}
+    active_non_note52_groups: set[str] = set()
 
     for c in ch99_surcharges:
         if not isinstance(c, dict):
             continue
         if not c.get("is_surcharge", not c.get("is_suspension_9902", False)):
+            continue
+        if c.get("effective_status", "active") != "active":
+            continue
+        if c.get("conditional_end_use", False):
             continue
         if not c.get("matches_primary_hts", True):
             continue
@@ -387,34 +526,89 @@ def compute_ch99_rate_for_hub(
         eff_add = r if c.get("is_additive", True) else max(Fraction(0), r - base_rate)
         scope = str(c.get("country_scope") or "PROCLAMATION_SCOPED")
         scoped = set(c.get("scoped_countries") or ())
+        exempt = {str(x).strip().upper() for x in (c.get("exempt_countries") or ())}
+        sgroup = _infer_stacking_group(c)
         tag = f"{c.get('htsno') or c.get('hts_digits')}:{c.get('program_class', 'CH99')}"
+
+        if sgroup in ("SECTION_232", "SECTION_201_NOTE42"):
+            active_non_note52_groups.add(sgroup)
 
         if is_ftz_domestic:
             # 19 CFR 146.65: PF-mandatory CN / global surcharges remain locked for US domestic consumption from FTZ
             if c.get("ftz_pf_mandatory", True) and (scope == "GLOBAL" or "CN" in scoped):
-                global_hits.append((eff_add, tag))
+                if scope in ("CN_ONLY", "COUNTRY_SPECIFIC") and "CN" in scoped:
+                    group_country.setdefault(sgroup, []).append((eff_add, tag))
+                else:
+                    group_global.setdefault(sgroup, []).append((eff_add, tag))
+            continue
+
+        if h in exempt:
             continue
 
         if scope in ("CN_ONLY", "COUNTRY_SPECIFIC"):
             if h in scoped:
-                country_specific_hits.append((eff_add, tag))
+                group_country.setdefault(sgroup, []).append((eff_add, tag))
         elif scope == "GLOBAL":
             if h == "CN" or c.get("applies_to_special_fta", True):
-                global_hits.append((eff_add, tag))
+                group_global.setdefault(sgroup, []).append((eff_add, tag))
         elif scope == "PROCLAMATION_SCOPED":
             if h == "CN":
-                global_hits.append((eff_add, tag))
+                group_global.setdefault(sgroup, []).append((eff_add, tag))
 
-    # Prefer explicit country-specific heading (e.g. 9903.45.41 for EU/KR or 9903.45.42 for GB) over catch-all global heading
-    if country_specific_hits:
-        best_r = max(x[0] for x in country_specific_hits)
-        tags = sorted({x[1] for x in country_specific_hits})
-        return best_r, tags
-    if global_hits:
-        best_r = max(x[0] for x in global_hits)
-        tags = sorted({x[1] for x in global_hits})
-        return best_r, tags
-    return Fraction(0), []
+    # U.S. Note 52(f) (9903.05.90): Note 52 does NOT stack on products subject to Sec. 232 or Note 42 solar tariffs
+    if active_non_note52_groups:
+        group_country.pop("SECTION_301_NOTE52", None)
+        group_global.pop("SECTION_301_NOTE52", None)
+
+    total_rate = Fraction(0)
+    applied_tags: list[str] = []
+    all_groups = sorted(set(group_country.keys()) | set(group_global.keys()))
+    for sg in all_groups:
+        c_hits = group_country.get(sg)
+        g_hits = group_global.get(sg)
+        # Prefer explicit country-specific heading (e.g. 9903.94.53 for EU, 9903.45.42 for GB) over catch-all global
+        chosen = c_hits if c_hits else g_hits
+        if not chosen:
+            continue
+        best_r = max(x[0] for x in chosen)
+        total_rate += best_r
+        # Attach only headings contributing to or matching the winning tier
+        for r_val, tag in sorted(set(chosen)):
+            if r_val == best_r:
+                applied_tags.append(tag)
+                break
+
+    return total_rate, sorted(set(applied_tags))
+
+
+def compute_drawback_eligible_ch99_rate(
+    ch99_surcharges: tuple[dict[str, Any], ...] | list[dict[str, Any]],
+    base_rate: Fraction,
+) -> Fraction:
+    """Compute stacked CN-applicable Chapter 99 surcharge rate eligible for 19 U.S.C. 1313(j)(2) drawback (excludes Sec.232)."""
+    if not ch99_surcharges:
+        return Fraction(0)
+    # Check Note 52(f) non-stacking against ALL active non-conditional surcharges (including non-drawback Sec. 232!)
+    has_sec232_or_note42 = any(
+        isinstance(c, dict)
+        and c.get("is_surcharge", not c.get("is_suspension_9902", False))
+        and c.get("effective_status", "active") == "active"
+        and not c.get("conditional_end_use", False)
+        and c.get("matches_primary_hts", True)
+        and _infer_stacking_group(c) in ("SECTION_232", "SECTION_201_NOTE42")
+        for c in ch99_surcharges
+    )
+    elig_rows = [
+        c
+        for c in ch99_surcharges
+        if isinstance(c, dict)
+        and c.get("drawback_eligible", False)
+        and not (has_sec232_or_note42 and _infer_stacking_group(c) == "SECTION_301_NOTE52")
+    ]
+    if not elig_rows:
+        return Fraction(0)
+    rate, _ = compute_ch99_rate_for_hub(elig_rows, base_rate, "CN")
+    return rate
 
 
 # Statutory exclusions under 19 CFR 190.3(b) and Section 232 proclamations
@@ -426,7 +620,7 @@ ELIGIBLE_DRAWBACK_DUTY_CLASSES: frozenset[str] = frozenset(
 
 @dataclass(frozen=True)
 class USITCRateSchedule:
-    """Live statutory tariff schedule resolved from official USITC HTS REST API."""
+    """Live statutory tariff schedule resolved from official USITC HTS REST API + Chapter 99 Subchapter III U.S. Notes."""
 
     hts_code: str
     description: str
@@ -439,6 +633,10 @@ class USITCRateSchedule:
     cn_applicable_ch99_rate: Fraction | None = None
     drawback_eligible_ch99_rate: Fraction | None = None
     ch99_specific_duty_notes: tuple[str, ...] = ()
+    ch99_exclusion_notices: tuple[str, ...] = ()
+    ch99_conditional_notices: tuple[str, ...] = ()
+    ch99_release_name: str = ""
+    ch99_release_date: str = ""
     sec301_footnote_detected: bool = False
     raw_http_sha256: str = ""
     source_url: str = ""
@@ -465,21 +663,10 @@ class USITCRateSchedule:
         if self.drawback_eligible_ch99_rate is not None:
             return self.drawback_eligible_ch99_rate
         if self.ch99_surcharges:
-            mfn = self.general_mfn_rate or Fraction(0)
-            elig = []
-            for c in self.ch99_surcharges:
-                if (
-                    isinstance(c, dict)
-                    and c.get("is_surcharge", not c.get("is_suspension_9902", False))
-                    and c.get("matches_primary_hts", True)
-                    and c.get("drawback_eligible", False)
-                    and c.get("incremental_rate_pct") is not None
-                ):
-                    r = Fraction(str(c["incremental_rate_pct"])) / 100
-                    eff = r if c.get("is_additive", True) else max(Fraction(0), r - mfn)
-                    if eff > 0:
-                        elig.append(eff)
-            return max(elig) if elig else Fraction(0)
+            return compute_drawback_eligible_ch99_rate(
+                self.ch99_surcharges,
+                self.general_mfn_rate or Fraction(0),
+            )
         return self.max_observed_ch99_add_rate
 
 

@@ -24,11 +24,15 @@ from .models import (
     USITCRateSchedule,
     classify_ch99_entry,
     compute_ch99_rate_for_hub,
+    compute_drawback_eligible_ch99_rate,
     normalize_hts,
-    parse_ch99_incremental_rate,
     parse_optional_fraction,
     parse_usitc_rate_fraction,
     parse_usitc_special_fta_iso2,
+)
+from .usitc_ch99_notes import (
+    get_live_ch99_notes_index,
+    lookup_ch99_from_index,
 )
 
 USER_AGENT_SEC = "SovereignTariffFleet/2.0 (ops@fastmesh.dev)"
@@ -124,13 +128,53 @@ def _http_fetch(
     }
 
 
+def _http_fetch_bytes(
+    url: str,
+    *,
+    headers: Mapping[str, str] | None = None,
+    timeout: float = 45.0,
+) -> dict[str, Any]:
+    """Fetch binary payloads (e.g. official USITC Chapter 99 PDF) with strict allowlist & SSRF checks."""
+    _validate_url(url)
+    hdrs = {"User-Agent": USER_AGENT_WEB, "Accept": "application/pdf, application/octet-stream, */*"}
+    if headers:
+        hdrs.update(headers)
+    req = Request(url, headers=hdrs, method="GET")
+    try:
+        with closing(urlopen(req, timeout=timeout)) as resp:
+            raw = resp.read()
+            st = int(resp.status)
+    except HTTPError as exc:
+        with closing(exc):
+            raw_err = exc.read().decode("utf-8", "replace")[:400]
+            code = int(exc.code)
+        return {"ok": False, "http_status": code, "url": url, "error": raw_err}
+    except (URLError, OSError) as exc:
+        return {"ok": False, "http_status": 0, "url": url, "error": str(exc)[:240]}
+
+    return {
+        "ok": 200 <= st < 300,
+        "http_status": st,
+        "url": url,
+        "raw_http_sha256": hashlib.sha256(raw).hexdigest(),
+        "fetched_at_utc": _utc_now(),
+        "bytes": raw,
+    }
+
+
 def _parse_rate_pct(raw_rate: Any) -> float | None:
     frac = parse_usitc_rate_fraction(raw_rate)
     return float(round(frac * 100, 4)) if frac is not None else None
 
 
-def fetch_usitc_hts(keyword_or_hts: str, *, limit: int = 15, timeout: float = 15.0) -> dict[str, Any]:
-    """Query live USITC HTS REST API for base MFN/Col.2 rates, Special FTA codes, and Chapter 99 surcharges."""
+def fetch_usitc_hts(
+    keyword_or_hts: str,
+    *,
+    limit: int = 15,
+    timeout: float = 15.0,
+    include_ch99_notes: bool = True,
+) -> dict[str, Any]:
+    """Query live USITC HTS REST API + official Chapter 99 Subchapter III U.S. Notes & exportList."""
     q = (keyword_or_hts or "").strip()
     if not q:
         return {"ok": False, "error": "empty_query"}
@@ -164,7 +208,13 @@ def fetch_usitc_hts(keyword_or_hts: str, *, limit: int = 15, timeout: float = 15
         mfn_frac = parse_usitc_rate_fraction(gen_raw)
         col2_frac = parse_usitc_rate_fraction(other_raw)
         fta_iso2 = sorted(parse_usitc_special_fta_iso2(spec_raw))
-        has_sec301 = ("9903.88" in fn_str) or ("301" in fn_str) or ("9903.88" in str(add_duties or ""))
+        has_sec301 = (
+            ("9903.88" in fn_str)
+            or ("9903.91" in fn_str)
+            or ("301" in fn_str)
+            or ("9903.88" in str(add_duties or ""))
+            or ("9903.91" in str(add_duties or ""))
+        )
         clean_desc = re.sub(r"<[^>]+>", " ", str(row.get("description") or "")).strip()
 
         parsed_row = {
@@ -199,29 +249,81 @@ def fetch_usitc_hts(keyword_or_hts: str, *, limit: int = 15, timeout: float = 15
                 break
 
     primary_hts8 = primary_row["hts_digits"][:8] if primary_row is not None else ""
-    ch99_rows: list[dict[str, Any]] = [
+    search_ch99_rows: list[dict[str, Any]] = [
         classify_ch99_entry(htsno, desc, gen_raw, spec_raw, primary_hts8=primary_hts8)
         for htsno, desc, gen_raw, spec_raw in raw_ch99_items
     ]
+
+    # Enrich with official live USITC Chapter 99 Subchapter III U.S. Notes + exportList (release-cached)
+    notes_ch99_rows: list[dict[str, Any]] = []
+    exclusion_notices: list[str] = []
+    conditional_notices: list[str] = []
+    ch99_release_name = ""
+    ch99_release_date = ""
+    ch99_notes_meta: dict[str, Any] = {"ok": False, "status": "skipped"}
+
+    if include_ch99_notes and primary_hts8:
+        idx_res = get_live_ch99_notes_index(
+            http_get_text=lambda u, t: _http_fetch(u, timeout=t),
+            http_get_bytes=lambda u, t: _http_fetch_bytes(u, timeout=t),
+            timeout=max(timeout, 45.0),
+        )
+        if idx_res.get("ok") and isinstance(idx_res.get("index"), dict):
+            idx_obj = idx_res["index"]
+            ch99_release_name = str(idx_obj.get("release_name") or "")
+            ch99_release_date = str(idx_obj.get("release_date") or "")
+            looked = lookup_ch99_from_index(idx_obj, primary_hts8)
+            notes_ch99_rows = looked.get("ch99_rows") or []
+            exclusion_notices = looked.get("exclusion_notices") or []
+            conditional_notices = looked.get("conditional_notices") or []
+            ch99_notes_meta = {
+                "ok": True,
+                "release_name": ch99_release_name,
+                "release_date": ch99_release_date,
+                "cache_hit": idx_res.get("cache_hit"),
+                "matched_note_rows": len(notes_ch99_rows),
+            }
+        else:
+            ch99_notes_meta = {"ok": False, "error": idx_res.get("error", "ch99_notes_unavailable")}
+
+    # Merge Note-backed Chapter 99 entries (authoritative) + direct search hits without duplication
+    ch99_rows: list[dict[str, Any]] = []
+    seen_ch99: set[tuple[str, bool]] = set()
+    for c in notes_ch99_rows:
+        rk = (str(c.get("hts_digits") or ""), bool(c.get("conditional_end_use", False)))
+        if rk not in seen_ch99:
+            seen_ch99.add(rk)
+            ch99_rows.append(c)
+    for c in search_ch99_rows:
+        rk = (str(c.get("hts_digits") or ""), bool(c.get("conditional_end_use", False)))
+        if rk not in seen_ch99:
+            seen_ch99.add(rk)
+            ch99_rows.append(c)
 
     schedule: USITCRateSchedule | None = None
     if primary_row is not None:
         mfn_base = parse_usitc_rate_fraction(primary_row["general_mfn_rate"])
         mfn_for_calc = mfn_base or Fraction(0)
         cn_ch99_rate, _ = compute_ch99_rate_for_hub(ch99_rows, mfn_for_calc, "CN")
-        drawback_elig_rates: list[Fraction] = []
+        drawback_ch99 = compute_drawback_eligible_ch99_rate(ch99_rows, mfn_for_calc)
         specific_notes: list[str] = []
         for c in ch99_rows:
-            if not c["is_surcharge"] or not c["matches_primary_hts"]:
+            if not c["is_surcharge"] or not c["matches_primary_hts"] or c.get("conditional_end_use", False):
                 continue
             if c.get("specific_duty_text"):
-                specific_notes.append(f"{c['htsno']}: {c['specific_duty_text']}")
-            if c.get("drawback_eligible") and c.get("incremental_rate_pct") is not None:
-                r = Fraction(str(c["incremental_rate_pct"])) / 100
-                eff = r if c.get("is_additive", True) else max(Fraction(0), r - mfn_for_calc)
-                if eff > 0:
-                    drawback_elig_rates.append(eff)
-        drawback_ch99 = max(drawback_elig_rates) if drawback_elig_rates else Fraction(0)
+                note_s = f"{c['htsno']}: {c['specific_duty_text']}"
+                if note_s not in specific_notes:
+                    specific_notes.append(note_s)
+        sec301_detected = bool(
+            primary_row["sec301_footnote_detected"]
+            or any(
+                (c.get("is_sec301_9903_88") or c.get("is_sec301_9903_91"))
+                and c.get("is_surcharge")
+                and not c.get("conditional_end_use", False)
+                and c.get("matches_primary_hts", True)
+                for c in ch99_rows
+            )
+        )
         schedule = USITCRateSchedule(
             hts_code=primary_hts8,
             description=primary_row["description"],
@@ -229,15 +331,16 @@ def fetch_usitc_hts(keyword_or_hts: str, *, limit: int = 15, timeout: float = 15
             column2_other_rate=parse_usitc_rate_fraction(primary_row["other_rate"]),
             special_raw=primary_row["special_rate"],
             special_fta_iso2=frozenset(primary_row["special_fta_iso2"]),
-            ch99_surcharges=tuple(ch99_rows[:12]),
+            ch99_surcharges=tuple(ch99_rows[:24]),
             max_observed_ch99_add_rate=cn_ch99_rate,
             cn_applicable_ch99_rate=cn_ch99_rate,
             drawback_eligible_ch99_rate=drawback_ch99,
             ch99_specific_duty_notes=tuple(specific_notes[:8]),
-            sec301_footnote_detected=bool(
-                primary_row["sec301_footnote_detected"]
-                or any(c["is_sec301_9903_88"] and c["matches_primary_hts"] for c in ch99_rows)
-            ),
+            ch99_exclusion_notices=tuple(exclusion_notices[:8]),
+            ch99_conditional_notices=tuple(conditional_notices[:8]),
+            ch99_release_name=ch99_release_name,
+            ch99_release_date=ch99_release_date,
+            sec301_footnote_detected=sec301_detected,
             raw_http_sha256=res["raw_http_sha256"],
             source_url=url,
         )
@@ -250,7 +353,8 @@ def fetch_usitc_hts(keyword_or_hts: str, *, limit: int = 15, timeout: float = 15
         "resolved_hts8": schedule.hts8 if schedule else None,
         "schedule": schedule,
         "rows": rows,
-        "ch99_rows": ch99_rows[:12],
+        "ch99_rows": ch99_rows[:24],
+        "ch99_notes_status": ch99_notes_meta,
         "raw_http_sha256": res["raw_http_sha256"],
         "fetched_at_utc": res["fetched_at_utc"],
         "url": url,

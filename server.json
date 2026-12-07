@@ -2,13 +2,13 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.pjrpjr/sovereign-tariff-fleet",
   "title": "Sovereign Tariff & RFP Arbitrage Fleet",
-  "description": "Symbolic Z3 tariff-tree inverter, 19 USC 1313(j)(2) duty-drawback optimizer, FTZ/WTO-Art8 decoupler, and SAM.gov/USASpending/EU-TED TAA RFI arbitrage MCP.",
+  "description": "Z3 tariff-tree inverter, 19 USC 1313(j)(2) drawback solver, live USITC Ch.99 Notes & TAA RFI MCP.",
   "websiteUrl": "https://pjrpjr.github.io/sovereign-tariff-fleet/",
   "repository": {
     "url": "https://github.com/pjrpjr/sovereign-tariff-fleet",
     "source": "github"
   },
-  "version": "2.0.1",
+  "version": "2.1.0",
   "remotes": [
     {
       "type": "streamable-http",

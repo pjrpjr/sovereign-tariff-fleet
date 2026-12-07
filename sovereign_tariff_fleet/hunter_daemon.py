@@ -149,7 +149,7 @@ class _FleetHTTPHandler(BaseHTTPRequestHandler):
                     "result": {
                         "protocolVersion": "2024-11-05",
                         "capabilities": {"tools": {}},
-                        "serverInfo": {"name": "sovereign-tariff-fleet", "version": "2.0.1"},
+                        "serverInfo": {"name": "sovereign-tariff-fleet", "version": "2.1.0"},
                     },
                 },
             )

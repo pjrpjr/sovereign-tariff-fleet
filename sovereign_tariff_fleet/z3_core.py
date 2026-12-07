@@ -34,7 +34,6 @@ from .models import (
     USITCRateSchedule,
     compute_ch99_rate_for_hub,
     format_hts,
-    normalize_hts,
     originating_territory_for_hub,
 )
 
@@ -555,6 +554,8 @@ def solve_hts_drawback_statutory_frontier(schedule: USITCRateSchedule) -> dict[s
         for c in schedule.ch99_surcharges
         if isinstance(c, dict)
         and c.get("is_surcharge", False)
+        and not c.get("conditional_end_use", False)
+        and c.get("matches_primary_hts", True)
         and not c.get("drawback_eligible", False)
     ]
 
@@ -602,7 +603,11 @@ def solve_hts_drawback_statutory_frontier(schedule: USITCRateSchedule) -> dict[s
         "live_observed_ch99_max_add_pct": float(round(ch99_cn * 100, 4)),
         "live_drawback_eligible_ch99_pct": float(round(ch99_drawback * 100, 4)),
         "ch99_surcharges_count": len(schedule.ch99_surcharges),
+        "ch99_release_name": schedule.ch99_release_name or None,
+        "ch99_release_date": schedule.ch99_release_date or None,
         "ch99_specific_duty_notes": list(schedule.ch99_specific_duty_notes),
+        "ch99_exclusion_notices": list(schedule.ch99_exclusion_notices),
+        "ch99_conditional_notices": list(schedule.ch99_conditional_notices),
         "excluded_non_drawback_ch99_headings": excluded_ch99,
         "sec301_footnote_detected": schedule.sec301_footnote_detected,
         "statutory_mfn_drawback_recovery_bps_of_value": float(round(mfn_rec * 10000, 2)),
@@ -1145,7 +1150,11 @@ def solve_hts_rate_inversion_frontier(
         "live_general_mfn_rate_pct": float(round(mfn * 100, 4)) if schedule.general_mfn_rate is not None else None,
         "live_column2_other_rate_pct": float(round(col2 * 100, 4)) if col2 is not None else None,
         "live_observed_ch99_add_rate_pct": float(round(cn_ch99 * 100, 4)),
+        "ch99_release_name": schedule.ch99_release_name or None,
+        "ch99_release_date": schedule.ch99_release_date or None,
         "ch99_specific_duty_notes": list(schedule.ch99_specific_duty_notes),
+        "ch99_exclusion_notices": list(schedule.ch99_exclusion_notices),
+        "ch99_conditional_notices": list(schedule.ch99_conditional_notices),
         "usitc_special_fta_iso2": sorted(schedule.special_fta_iso2),
         "baseline_cn_direct_duty_usd": None,
         "best_lawful_route": routes[0] if routes else {},

@@ -49,6 +49,15 @@ from sovereign_tariff_fleet.z3_core import (
     verify_drawback_pair,
 )
 from sovereign_tariff_fleet.mcp_and_cli import _parse_origin_scenario, handle_tool_call, serve_stdio_mcp
+import sovereign_tariff_fleet.usitc_ch99_notes as ch99_notes_mod
+from sovereign_tariff_fleet.usitc_ch99_notes import (
+    build_ch99_notes_index,
+    evaluate_ch99_temporal_status,
+    extract_subchapter_iii_us_notes_text,
+    get_live_ch99_notes_index,
+    lookup_ch99_from_index,
+)
+import zlib
 
 
 class TestDrawbackStatutoryZ3(unittest.TestCase):
@@ -440,7 +449,7 @@ class TestTAARFIAndMCP(unittest.TestCase):
         lines = [json.loads(ln) for ln in out_buf.getvalue().strip().splitlines()]
         self.assertEqual(len(lines), 3)
         self.assertEqual(lines[0]["result"]["serverInfo"]["name"], "sovereign-tariff-fleet")
-        self.assertEqual(lines[0]["result"]["serverInfo"]["version"], "2.0.1")
+        self.assertEqual(lines[0]["result"]["serverInfo"]["version"], "2.1.0")
         self.assertEqual(len(lines[1]["result"]["tools"]), 4)
         tool_out = json.loads(lines[2]["result"]["content"][0]["text"])
         self.assertTrue(tool_out["ok"])
@@ -452,9 +461,18 @@ class TestTAARFIAndMCP(unittest.TestCase):
         out_b = handle_tool_call("tariff_xray", {"hts_or_keyword": "8541.43"})
         self.assertTrue(out_a["ok"] and out_b["ok"])
         self.assertTrue(out_a["live_sources_status"]["usitc_hts"])
+        self.assertTrue(out_a["live_sources_status"]["usitc_ch99_notes"])
         self.assertTrue(out_a["live_sources_status"]["sam_gov_rfi"])
         self.assertNotEqual(out_a["resolved_hts8"], out_b["resolved_hts8"])
         self.assertIsNone(out_a["stage1_drawback"]["total_recoverable_refund_usd"])
+        self.assertTrue(out_a["stage1_drawback"]["sec301_footnote_detected"])
+        self.assertTrue(out_b["stage1_drawback"]["sec301_footnote_detected"])
+        self.assertGreaterEqual(out_a["stage1_drawback"]["live_observed_ch99_max_add_pct"], 25.0)
+        self.assertGreaterEqual(out_b["stage1_drawback"]["live_observed_ch99_max_add_pct"], 50.0)
+        self.assertGreaterEqual(
+            out_b["stage2_origin_inversion"]["best_lawful_route"]["rate_reduction_vs_observed_baseline_bps"],
+            4500.0,
+        )
         self.assertNotEqual(
             out_a["stage1_drawback"]["statutory_combined_drawback_recovery_bps_of_value"],
             out_b["stage1_drawback"]["statutory_combined_drawback_recovery_bps_of_value"],
@@ -796,6 +814,282 @@ class TestStatutoryEdgeCasesAndHardening(unittest.TestCase):
             finally:
                 srv.shutdown()
                 srv.server_close()
+
+
+class TestUSITCChapter99NotesIngestion(unittest.TestCase):
+    @staticmethod
+    def _build_synthetic_ch99_pdf(page_streams: list[bytes]) -> bytes:
+        """Build a valid minimal PDF 1.6 with /ObjStm compressed /Pages + /FlateDecode page content streams."""
+        # Objects: 1=Catalog, 2=Pages (in ObjStm), 3..N=Page dicts (in ObjStm), 100..=FlateDecode content streams
+        objstm_entries: list[tuple[int, bytes]] = []
+        kid_refs = b" ".join(f"{3 + i} 0 R".encode() for i in range(len(page_streams)))
+        objstm_entries.append((2, b"<< /Type /Pages /Kids [" + kid_refs + b"] /Count " + str(len(page_streams)).encode() + b" >>"))
+        for i in range(len(page_streams)):
+            objstm_entries.append((3 + i, f"<< /Type /Page /Parent 2 0 R /Contents {100 + i} 0 R >>".encode()))
+
+        hdr_parts: list[bytes] = []
+        body_parts: list[bytes] = []
+        offset = 0
+        for onum, body in objstm_entries:
+            hdr_parts.append(f"{onum} {offset} ".encode())
+            body_parts.append(body + b"\n")
+            offset += len(body) + 1
+        hdr_bytes = b"".join(hdr_parts)
+        raw_objstm = hdr_bytes + b"".join(body_parts)
+        comp_objstm = zlib.compress(raw_objstm)
+
+        chunks = [
+            b"%PDF-1.6\n",
+            b"1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n",
+            f"50 0 obj\n<< /Type /ObjStm /N {len(objstm_entries)} /First {len(hdr_bytes)} /Filter /FlateDecode /Length {len(comp_objstm)} >>\nstream\n".encode()
+            + comp_objstm
+            + b"\nendstream\nendobj\n",
+        ]
+        for i, stream_data in enumerate(page_streams):
+            comp = zlib.compress(stream_data)
+            chunks.append(
+                f"{100 + i} 0 obj\n<< /Filter /FlateDecode /Length {len(comp)} >>\nstream\n".encode()
+                + comp
+                + b"\nendstream\nendobj\n"
+            )
+        chunks.append(b"%%EOF\n")
+        return b"".join(chunks)
+
+    def test_pure_stdlib_pdf_objstm_reverse_x_and_tariff_table_cutoff(self) -> None:
+        # Page 0: Subchapter II (must be skipped)
+        p0 = b"BT 1 0 0 1 50 720 Tm (SUBCHAPTER II 99-II-1)Tj ET"
+        # Page 1: Subchapter III U.S. Notes with reverse-x Tm order on HTS line (like real USITC PDFs)
+        p1 = (
+            b"BT "
+            b"1 0 0 1 46 740 Tm (SUBCHAPTER III)Tj "
+            b"1 0 0 1 46 725 Tm (99-III-1)Tj "
+            b"1 0 0 1 46 710 Tm (U.S. Notes)Tj "
+            b"1 0 0 1 46 690 Tm (20. \\(a\\) For the purposes of heading 9903.88.01)Tj "
+            b"1 0 0 1 360 670 Tm (8708.29.15)Tj "
+            b"1 0 0 1 220 670 Tm (8471.50.01)Tj "
+            b"1 0 0 1 120 670 Tm (8504.40.95)Tj "
+            b"ET"
+        )
+        # Page 2: Tariff Table (no "Notes" header -> must stop cleanly here!)
+        p2 = b"BT 1 0 0 1 46 720 Tm (99-III-400)Tj 1 0 0 1 46 700 Tm (SHOULD_NOT_APPEAR)Tj ET"
+        pdf = self._build_synthetic_ch99_pdf([p0, p1, p2])
+        extracted = extract_subchapter_iii_us_notes_text(pdf)
+        self.assertNotIn("99-II-1", extracted)
+        self.assertNotIn("SHOULD_NOT_APPEAR", extracted)
+        # Verify left-to-right column sorting (120 -> 220 -> 360)
+        self.assertLess(extracted.index("8504.40.95"), extracted.index("8471.50.01"))
+        self.assertLess(extracted.index("8471.50.01"), extracted.index("8708.29.15"))
+
+    def test_temporal_status_parser(self) -> None:
+        ref_day = date(2026, 12, 7)
+        self.assertEqual(
+            evaluate_ch99_temporal_status("Effective on or after January 1, 2026", as_of=ref_day)[0],
+            "active",
+        )
+        self.assertEqual(
+            evaluate_ch99_temporal_status("Effective on or after January 1, 2025, and before January 1, 2026", as_of=ref_day)[0],
+            "expired",
+        )
+        self.assertEqual(
+            evaluate_ch99_temporal_status("Effective on or after January 10, 2027", as_of=ref_day)[0],
+            "future_effective",
+        )
+        self.assertEqual(
+            evaluate_ch99_temporal_status("Articles [Compiler's note: provision suspended.]", as_of=ref_day)[0],
+            "suspended",
+        )
+        self.assertEqual(
+            evaluate_ch99_temporal_status("Effective through January 9, 2027", as_of=ref_day),
+            ("active", None, "2027-01-09"),
+        )
+
+    def test_full_ch99_notes_stacking_drawback_usmca_exclusions_and_disk_cache(self) -> None:
+        ref_day = date(2026, 12, 7)
+        export_items = [
+            {"htsno": "9903.88.01", "general": "The duty provided in the applicable subheading plus 25%", "special": "", "description": "China List 1, U.S. note 20(b)"},
+            {"htsno": "9903.88.03", "general": "The duty provided in the applicable subheading + 25%", "special": "", "description": "China List 3, U.S. note 20(f)"},
+            {"htsno": "9903.88.16", "general": "The duty provided in the applicable subheading + 15%", "special": "", "description": "China List 4B [Compiler's note: provision suspended.]"},
+            {"htsno": "9903.88.69", "general": "The duty provided in the applicable subheading", "special": "", "description": "Effective on or after June 15, 2024 and through January 9, 2027, U.S. note 20(vvv)"},
+            {"htsno": "9903.91.02", "general": "The duty provided in the applicable subheading + 50%", "special": "", "description": "Effective on or after September 27, 2024, products of China, subdivision (c) of U.S. note 31"},
+            {"htsno": "9903.91.04", "general": "The duty provided in the applicable subheading + 25%", "special": "", "description": "Effective on or after January 1, 2025, and before January 1, 2026, products of China, subdivision (e) of U.S. note 31"},
+            {"htsno": "9903.91.06", "general": "The duty provided in the applicable subheading + 25%", "special": "", "description": "Effective on or after January 1, 2026, products of China, subdivision (g) of U.S. note 31"},
+            {"htsno": "9903.91.12", "general": "The duty provided in subheadings 8716.39.00 + 100%", "special": "", "description": "Effective on or after January 10, 2027, products of China, subdivision (k)(i) of U.S. note 31"},
+            {"htsno": "9903.45.40", "general": "The duty provided in the applicable subheading + 15%", "special": "The duty provided in the applicable subheading + 15%", "description": "Photovoltaic modules (provided for in subheading 8541.43.00)"},
+            {"htsno": "9903.45.42", "general": "The duty provided in the applicable subheading + 10%", "special": "The duty provided in the applicable subheading + 10%", "description": "Photovoltaic modules (provided for in subheading 8541.43.00) that are the product of the United Kingdom"},
+            {"htsno": "9903.94.05", "general": "The duty provided in the applicable subheading + 25%", "special": "The duty provided in the applicable subheading + 25%", "description": "Automobile parts, as provided for in subdivision (g) of U.S. note 33"},
+            {"htsno": "9903.94.53", "general": "15%", "special": "15%", "description": "Parts of passenger vehicles and light trucks that are products of the European Union as specified in subdivision (o) of U.S. note 33"},
+            {"htsno": "9903.94.63", "general": "15%", "special": "15%", "description": "Parts of passenger vehicles and light trucks that are products of South Korea as specified in subdivisions (g) and (t) of U.S. note 33"},
+            {"htsno": "9903.79.01", "general": "The duty provided in the applicable subheading + 25%", "special": "The duty provided in the applicable subheading + 25%", "description": "Semiconductor articles as provided for in subdivisions (a) and (b) of U.S. note 39"},
+            {"htsno": "9903.05.31", "general": "The duty provided in the applicable subheading + 12.5%", "special": "The duty provided in the applicable subheading + 12.5%", "description": "Articles the product of China, as provided for in U.S. note 52"},
+            {"htsno": "9903.05.39", "general": "10%", "special": "10%", "description": "Articles the product of a member state of the European Union, as provided for in U.S. note 52"},
+            {"htsno": "9903.05.55", "general": "The duty provided in the applicable subheading + 10%", "special": "The duty provided in the applicable subheading + 10%", "description": "Articles the product of Mexico, as provided for in U.S. note 52"},
+            {"htsno": "9903.05.68", "general": "The duty provided in the applicable subheading + 12.5%", "special": "The duty provided in the applicable subheading + 12.5%", "description": "Articles the product of Singapore, as provided for in U.S. note 52"},
+        ]
+        notes_text = """
+20. (a) For the purposes of heading 9903.88.01, products of China.
+(b) Heading 9903.88.01 applies to all products of China in the following 8-digit subheadings:
+8504.40.40
+(f) Heading 9903.88.03 applies to all products of China in the following 8-digit subheadings:
+8471.50.01  8504.40.95  8708.29.15
+(u) Heading 9903.88.16 applies to: [Compiler's note: Subdivisions (t) and (u) and heading 9903.88.16 suspended.]
+8471.50.01
+(vvv)(i) The U.S. Trade Representative determined that, as provided in heading 9903.88.69, the additional duties shall not apply to:
+(1) Power inverter assemblies (described in statistical reporting number 8504.40.9580)
+21. (a) For purposes of subheading 9903.19.23
+31. (a) As provided in headings 9903.91.01-9903.91.12
+(c) Heading 9903.91.02 applies to products of China in the following 8-digit subheadings, effective on or after September 27, 2024:
+(1) 8541.42.00 (2) 8541.43.00
+(e) Heading 9903.91.04 applies to products of China in 6307.90.9870, effective on or after January 1, 2025, and before January 1, 2026.
+(g) Heading 9903.91.06 applies to products of China in the following 8-digit subheadings, effective on or after January 1, 2026:
+(1) 8507.60.00
+(k) (i) Heading 9903.91.12 applies to intermodal chassis, effective on or after January 10, 2027:
+8716.39.00
+32. Action Applicable
+33. (a) Automobiles.
+(g) Subject to Proclamation 10925, the rates of duty set forth in heading 9903.94.05 apply to parts of passenger vehicles:
+8471  8507.60  8708.29
+(h) Heading 9903.94.06 applies to entries enumerated in subdivision (g) that are eligible under the United States-Mexico-Canada Agreement (USMCA) or not parts of passenger vehicles.
+35. [Compiler's note: List]
+39. (a) Semiconductor articles.
+(b) Semiconductor articles enumerated in this subdivision:
+8471.50
+(c) Heading 9903.79.02 applies to articles not meeting subdivision (b).
+40. (a) Pharmaceuticals.
+52. (a) Headings 9903.05.20-9903.05.84 impose additional duties.
+(b) As provided in heading 9903.05.86, the duties shall not apply to:
+8471.50.01
+(c) As provided in heading 9903.05.87, the duties shall not apply to:
+(d) As provided in heading 9903.05.88, civil aircraft:
+8507.60.00
+(e) As provided in heading 9903.05.89, pharma:
+(f) As provided in heading 9903.05.90, exempts Sec.232 & Note 42.
+(g) As provided in heading 9903.05.93, exempts Canada under United States-Mexico-Canada Agreement.
+(h) As provided in heading 9903.05.94, exempts Mexico under United States-Mexico-Canada Agreement.
+"""
+        idx = build_ch99_notes_index(export_items, notes_text, release_name="2026HTSRev24", release_date="12/03/2026", as_of=ref_day)
+
+        # 1) 8507.60.00: 3.4% MFN + 25% Sec.301 Note 31 + 12.5% Sec.301 Note 52 = 40.9% CN; MX USMCA 0.0%; PL 10.0%; SG 12.5%
+        lk_batt = lookup_ch99_from_index(idx, "85076000")
+        s_batt = USITCRateSchedule(
+            hts_code="85076000",
+            description="Lithium-ion batteries",
+            general_mfn_rate=Fraction(34, 1000),
+            special_fta_iso2=frozenset({"MX", "CA", "SG", "KR"}),
+            ch99_surcharges=tuple(lk_batt["ch99_rows"]),
+            ch99_conditional_notices=tuple(lk_batt["conditional_notices"]),
+            ch99_release_name="2026HTSRev24",
+        )
+        f1_b = solve_hts_drawback_statutory_frontier(s_batt)
+        f2_b = solve_hts_rate_inversion_frontier(s_batt)
+        self.assertAlmostEqual(f1_b["live_observed_ch99_max_add_pct"], 37.5, places=2)
+        self.assertAlmostEqual(f1_b["statutory_combined_drawback_recovery_bps_of_value"], 4049.1, places=1)
+        by_b = {r["assembly_hub"]: r for r in f2_b["all_routes"]}
+        self.assertAlmostEqual(by_b["CN"]["effective_rate_pct"], 40.9, places=2)
+        self.assertEqual(by_b["MX"]["effective_rate_pct"], 0.0)
+        self.assertAlmostEqual(by_b["MX"]["rate_reduction_vs_observed_baseline_bps"], 4090.0, places=1)
+        self.assertAlmostEqual(by_b["PL"]["effective_rate_pct"], 10.0, places=2)
+        self.assertAlmostEqual(by_b["SG"]["effective_rate_pct"], 12.5, places=2)
+        self.assertTrue(any("9903.94.05" in c for c in f1_b["ch99_conditional_notices"]))
+
+        # 2) 8541.43.00: 50% Sec.301 + 15% Note 42 = 65% CN (exempt from Note 52); MX 15% (saves 5000 bps); GB 10% (saves 5500 bps)
+        lk_sol = lookup_ch99_from_index(idx, "85414300")
+        s_sol = USITCRateSchedule(
+            hts_code="85414300",
+            description="Solar modules",
+            general_mfn_rate=Fraction(0),
+            ch99_surcharges=tuple(lk_sol["ch99_rows"]),
+            ch99_exclusion_notices=tuple(lk_sol["exclusion_notices"]),
+        )
+        f1_s = solve_hts_drawback_statutory_frontier(s_sol)
+        f2_s = solve_hts_rate_inversion_frontier(s_sol, candidate_hubs=("CN", "MX", "GB", "US_FTZ"))
+        self.assertAlmostEqual(f1_s["live_observed_ch99_max_add_pct"], 65.0, places=2)
+        self.assertAlmostEqual(f1_s["statutory_combined_drawback_recovery_bps_of_value"], 6435.0, places=1)
+        by_s = {r["assembly_hub"]: r for r in f2_s["all_routes"]}
+        self.assertAlmostEqual(by_s["CN"]["effective_rate_pct"], 65.0, places=2)
+        self.assertAlmostEqual(by_s["MX"]["effective_rate_pct"], 15.0, places=2)
+        self.assertAlmostEqual(by_s["MX"]["rate_reduction_vs_observed_baseline_bps"], 5000.0, places=1)
+        self.assertAlmostEqual(by_s["GB"]["effective_rate_pct"], 10.0, places=2)
+
+        # 3) 8708.29.15: 2.5% MFN + 25% Sec.301 + 25% Sec.232 = 52.5% CN; MX USMCA 0.0% (5250 bps); PL/KR 15%; drawback 2722.5 bps (Sec.232 barred!)
+        lk_auto = lookup_ch99_from_index(idx, "87082915")
+        s_auto = USITCRateSchedule(
+            hts_code="87082915",
+            description="Auto body stampings",
+            general_mfn_rate=Fraction(25, 1000),
+            special_fta_iso2=frozenset({"MX", "CA", "SG", "KR"}),
+            ch99_surcharges=tuple(lk_auto["ch99_rows"]),
+        )
+        f1_a = solve_hts_drawback_statutory_frontier(s_auto)
+        f2_a = solve_hts_rate_inversion_frontier(s_auto)
+        self.assertAlmostEqual(f1_a["live_observed_ch99_max_add_pct"], 50.0, places=2)
+        self.assertAlmostEqual(f1_a["live_drawback_eligible_ch99_pct"], 25.0, places=2)
+        self.assertAlmostEqual(f1_a["statutory_combined_drawback_recovery_bps_of_value"], 2722.5, places=1)
+        by_a = {r["assembly_hub"]: r for r in f2_a["all_routes"]}
+        self.assertAlmostEqual(by_a["CN"]["effective_rate_pct"], 52.5, places=2)
+        self.assertEqual(by_a["MX"]["effective_rate_pct"], 0.0)
+        self.assertAlmostEqual(by_a["PL"]["effective_rate_pct"], 15.0, places=2)
+        self.assertAlmostEqual(by_a["KR"]["effective_rate_pct"], 15.0, places=2)
+        self.assertAlmostEqual(by_a["SG"]["effective_rate_pct"], 25.0, places=2)
+
+        # 4) 8471.50.01: 25% Sec.301 only (suspended 9903.88.16 ignored, Note 52 exempt via 9903.05.86, Note 39 conditional)
+        lk_srv = lookup_ch99_from_index(idx, "84715001")
+        s_srv = USITCRateSchedule(
+            hts_code="84715001",
+            description="Processing units",
+            general_mfn_rate=Fraction(0),
+            ch99_surcharges=tuple(lk_srv["ch99_rows"]),
+            ch99_exclusion_notices=tuple(lk_srv["exclusion_notices"]),
+            ch99_conditional_notices=tuple(lk_srv["conditional_notices"]),
+        )
+        f1_v = solve_hts_drawback_statutory_frontier(s_srv)
+        self.assertAlmostEqual(f1_v["live_observed_ch99_max_add_pct"], 25.0, places=2)
+        self.assertTrue(any("9903.05.86" in e for e in f1_v["ch99_exclusion_notices"]))
+        self.assertTrue(any("9903.79.01" in c for c in f1_v["ch99_conditional_notices"]))
+
+        # 5) 8504.40.95 surfaces active 9903.88.69 USTR exclusion; expired 9903.91.04 & future 9903.91.12 NOT active!
+        lk_inv = lookup_ch99_from_index(idx, "85044095")
+        self.assertTrue(any("9903.88.69" in e and "8504409580" in e for e in lk_inv["exclusion_notices"]))
+        lk_exp = lookup_ch99_from_index(idx, "63079098")
+        self.assertFalse(any(r["htsno"] == "9903.91.04" for r in lk_exp["ch99_rows"]))
+        lk_fut = lookup_ch99_from_index(idx, "87163900")
+        self.assertFalse(any(r["htsno"] == "9903.91.12" for r in lk_fut["ch99_rows"]))
+        self.assertTrue(any("9903.91.12" in c and "2027-01-10" in c for c in lk_fut["conditional_notices"]))
+
+        # 6) Release-versioned disk cache: second lookup after clearing RAM reads from disk without re-fetching PDF!
+        def _pdf_esc(line: str) -> str:
+            return line.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
+
+        pdf_stream = b"BT 1 0 0 1 46 740 Tm (SUBCHAPTER III 99-III-1 U.S. Notes)Tj " + b" ".join(
+            f"1 0 0 1 46 {700 - i * 10} Tm ({_pdf_esc(ln)})Tj".encode("latin1")
+            for i, ln in enumerate(notes_text.strip().splitlines())
+            if ln.strip()
+        ) + b" ET"
+        synth_pdf = self._build_synthetic_ch99_pdf([pdf_stream])
+        calls = {"pdf": 0, "export": 0}
+
+        def _fake_text(url: str, _t: float) -> dict:
+            if "releaseList" in url:
+                return {"ok": True, "text": json.dumps([{"name": "2026HTSRev24", "date": "12/03/2026", "status": "current"}])}
+            calls["export"] += 1
+            return {"ok": True, "text": json.dumps(export_items), "raw_http_sha256": "exp_sha"}
+
+        def _fake_bytes(_url: str, _t: float) -> dict:
+            calls["pdf"] += 1
+            return {"ok": True, "bytes": synth_pdf, "raw_http_sha256": "pdf_sha"}
+
+        with tempfile.TemporaryDirectory() as td:
+            ch99_notes_mod._MEM_INDEX_CACHE.clear()
+            r1 = get_live_ch99_notes_index(http_get_text=_fake_text, http_get_bytes=_fake_bytes, cache_dir=Path(td), as_of=ref_day)
+            self.assertTrue(r1["ok"])
+            self.assertEqual(r1["cache_hit"], "cold_live_usitc")
+            self.assertEqual(calls["pdf"], 1)
+            ch99_notes_mod._MEM_INDEX_CACHE.clear()
+            r2 = get_live_ch99_notes_index(http_get_text=_fake_text, http_get_bytes=_fake_bytes, cache_dir=Path(td), as_of=ref_day)
+            self.assertTrue(r2["ok"])
+            self.assertEqual(r2["cache_hit"], "disk")
+            self.assertEqual(calls["pdf"], 1)  # Did NOT re-download PDF!
+            ch99_notes_mod._MEM_INDEX_CACHE.clear()
+
 
 
 if __name__ == "__main__":

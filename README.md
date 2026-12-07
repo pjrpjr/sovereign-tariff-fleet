@@ -1,19 +1,22 @@
-# Sovereign Tariff Fleet (`sovereign-tariff-fleet` v2.0.1)
+# Sovereign Tariff Fleet (`sovereign-tariff-fleet` v2.1.0)
 
-Formal symbolic Z3 SMT/Optimize customs compiler, `19 U.S.C. § 1313(j)(2)` substitution duty-drawback matcher, US FTZ (`19 CFR § 146.65`) inverted-tariff solver, coupled USMCA/FTA RVC × WTO Customs Valuation Art. 8(1)(c) hardware-intelligence decoupler, and TAA (`48 CFR § 25.4`) pre-solicitation `SAM.gov` + `USASpending` + `EU TED v3` procurement arbitrage MCP.
+Formal symbolic Z3 SMT/Optimize customs compiler, live USITC Chapter 99 Subchapter III U.S. Notes parser (`2026HTSRev24`), `19 U.S.C. § 1313(j)(2)` substitution duty-drawback matcher, US FTZ (`19 CFR § 146.65`) inverted-tariff solver, coupled USMCA/FTA RVC × WTO Customs Valuation Art. 8(1)(c) hardware-intelligence decoupler, and TAA (`48 CFR § 25.4`) pre-solicitation `SAM.gov` + `USASpending` + `EU TED v3` procurement arbitrage MCP.
 
-> **Zero-Fabrication & Non-UPL Boundary**: v2.0.0 eliminates all synthetic fallback lots, placeholder bid prices, and static ratio tables. Every statutory output is derived exclusively from live official USITC HTS/Ch.99, eCFR, SEC EDGAR EFTS/XBRL, Federal Register, SAM.gov Detail, USASpending, and EU TED v3 feeds plus caller-supplied CBP Form 7501 lots or BOMs (emitting `null` when upstream/caller figures are absent). Designed exclusively for licensed customs brokers (`19 CFR § 111`), trade counsel (`28 U.S.C. § 1581`), and certified procurement teams.
+> **Zero-Fabrication & Non-UPL Boundary**: v2.1.0 eliminates all synthetic fallback lots, placeholder bid prices, static ratio tables, and hardcoded HTS-to-tariff mappings. Every statutory rate is derived dynamically from live official USITC HTS + `releaseList` + `exportList` + `Chapter 99` Subchapter III U.S. Notes PDF (release-keyed disk cache, pure Python stdlib), eCFR, SEC EDGAR EFTS/XBRL, Federal Register, SAM.gov Detail, USASpending, and EU TED v3 feeds plus caller-supplied CBP Form 7501 lots or BOMs (emitting `null` when upstream/caller figures are absent). Designed exclusively for licensed customs brokers (`19 CFR § 111`), trade counsel (`28 U.S.C. § 1581`), and certified procurement teams.
 
-## Capabilities (v2.0.0)
+## Capabilities (v2.1.0)
 
-1. **Stage 1 — Substitution Unused Merchandise Drawback (`19 U.S.C. § 1313(j)(2)`)**:
+1. **Live USITC Chapter 99 Subchapter III U.S. Notes Ingestion (`usitc_ch99_notes.py`)**:
+   - Pure Python stdlib PDF `/ObjStm` + `/FlateDecode` parser ingesting live official `hts.usitc.gov/reststop/releaseList`, `exportList` (`9903.01.01–9903.99.99`), and `Chapter 99` PDF with release-keyed atomic disk caching (`~1.75s` cold / `~5ms` warm, zero external binaries, zero hardcoded HTS lookup tables).
+   - Evaluates temporal status (active vs suspended/expired/future effective dates), active USTR Section 301 exclusions (`Note 20(vvv)/(www)` -> `9903.88.69`/`.70`), Section 301 Lists 1–4A (`Note 20`) & 2024–2026 increases (`Note 31`), Section 232 Auto Parts (`Note 33` with USMCA `MX`/`CA` `0%` exemption and EU/KR/JP `15%` / UK `10%` caps), Section 232 Steel/Aluminum/Copper (`Note 16`), conditional Truck/AI-GPU Section 232 caveats (`Notes 38`/`39`), Solar (`Note 42`), and multi-economy Section 301 (`Note 52` with `9903.05.86`/`90`/`93`/`94` exemptions), enforcing exact multi-authority stacking (`max` within authority group, `sum` across distinct authorities).
+2. **Stage 1 — Substitution Unused Merchandise Drawback (`19 U.S.C. § 1313(j)(2)`)**:
    - Symbolic Z3 SMT (`z3.Int`, `z3.Real`, `z3.Bool`, `z3.Optimize`, `unsat_core=True`) and exact-`Fraction` pure-LIA global bipartite matcher enforcing 8-digit HTSUS equality, 5-year statutory window (`19 CFR § 190.32`), unused-in-US status, possession/transfer chains & `§ 190.82` waivers (`19 CFR § 190.33(b)`), `99%` lesser-of-two per-unit averaging, and mandatory exclusions for AD/CVD and Section 232 (`19 CFR § 190.3(b)`).
    - In live scan mode without CBP Form 7501 lots, solves the live USITC statutory drawback recovery frontier in basis points (`total_recoverable_refund_usd: null`).
-2. **Stage 2 — Joint Z3 Tariff-Tree, Coupled RVC × WTO Art. 8(1)(c) & FTZ Inverter (`19 CFR §§ 102, 146.65, 182`)**:
-   - Jointly optimizes declared customs hardware valuation under WTO Art. 8(1)(c) and USMCA/FTA Regional Value Content (automatically discovering optimal partial decoupling when full software decoupling would breach RVC), strictly enforces USITC Special FTA indicators (`S`, `SG`, `KR`, `AU`, etc.), and optimizes per-component US FTZ `NPF`/`PF` elections (`19 CFR § 146.65`, locking `PF` on Section 301 / AD-CVD parts and protecting non-inverted low-MFN parts).
-3. **Stage 3 — Live `SAM.gov` Detail + `USASpending` + `EU TED v3` TAA Arbitrage (`48 CFR § 25.4`)**:
+3. **Stage 2 — Joint Z3 Tariff-Tree, Coupled RVC × WTO Art. 8(1)(c) & FTZ Inverter (`19 CFR §§ 102, 146.65, 182`)**:
+   - Jointly optimizes declared customs hardware valuation under WTO Art. 8(1)(c) and USMCA/FTA Regional Value Content (automatically discovering optimal partial decoupling when full software decoupling would breach RVC), strictly enforces USITC Special FTA indicators (`S`, `SG`, `KR`, `AU`, etc.), and optimizes per-component US FTZ `NPF`/`PF` elections (`19 CFR § 146.65`, locking `PF` on Section 301 / Section 232 / AD-CVD parts and protecting non-inverted low-MFN parts).
+4. **Stage 3 — Live `SAM.gov` Detail + `USASpending` + `EU TED v3` TAA Arbitrage (`48 CFR § 25.4`)**:
    - Enriches active `SAM.gov` RFIs/Solicitations with real primary NAICS, PSC, solicitation numbers, and contracting-officer POCs, pairs them with live US Treasury `USASpending` historical contract award medians/incumbents, ingests real published `EU TED v3` procedure values/currencies, and runs a Z3 FAR-15 bid-cliff optimizer when real landed cost & benchmark quotes are provided (`null` otherwise).
-4. **Stage 4 — Structured Federal Register *Loper Bright* Classifier & SEC EDGAR XBRL Corridor Engine**:
+5. **Stage 4 — Structured Federal Register *Loper Bright* Classifier & SEC EDGAR XBRL Corridor Engine**:
    - Classifies `Federal Register` notices using official agency authorities, `cfr_references`, `docket_ids`, `page_length`, and live comment/effective deadlines paired with `SEC EDGAR` XBRL audited annual COGS/Revenue/Inventory (`data.sec.gov/api/xbrl/companyfacts`) and USITC/Z3 corridor rates.
 
 ## Quickstart (CLI & Stdio MCP)
@@ -34,7 +37,7 @@ sovereign-tariff-fleet --mcp-stdio
 ## Live Hosted Clearing, Registries & Prospect Dossiers
 
 - **Portal & Release**: https://pjrpjr.github.io/sovereign-tariff-fleet/ · https://github.com/pjrpjr/sovereign-tariff-fleet
-- **Official MCP Registry**: `io.github.pjrpjr/sovereign-tariff-fleet` (`1.0.0` listed; `2.0.1` `server.json` in repo — `https://registry.modelcontextprotocol.io/v0.1/servers?search=sovereign-tariff-fleet`)
+- **Official MCP Registry**: `io.github.pjrpjr/sovereign-tariff-fleet` (`2.1.0` `server.json` via `github-oidc` — `https://registry.modelcontextprotocol.io/v0.1/servers?search=sovereign-tariff-fleet`)
 - **Causal Bazaar x402 Streamable HTTP Endpoints** (`eip155:8453` Base Mainnet USDC, `10%` ArchiveCache repeat pricing, `$0` fail-closed):
   - `z3_hts_tariff_drawback_inverter_live` (`$0.25`): `https://bazaar.fastmesh.dev/x402/cards/z3_hts_tariff_drawback_inverter_live/mcp` ([card](https://bazaar.fastmesh.dev/card/z3_hts_tariff_drawback_inverter_live))
   - `crossborder_rfi_taa_arbitrage_fleet_live` (`$0.50`): `https://bazaar.fastmesh.dev/x402/cards/crossborder_rfi_taa_arbitrage_fleet_live/mcp` ([card](https://bazaar.fastmesh.dev/card/crossborder_rfi_taa_arbitrage_fleet_live))
