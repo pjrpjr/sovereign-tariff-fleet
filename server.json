@@ -1,0 +1,26 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-10-17/server.schema.json",
+  "name": "io.github.pjrpjr/sovereign-tariff-fleet",
+  "description": "Z3 statutory tariff-tree inverter, 19 U.S.C. 1313(j)(2) duty-drawback matcher, US FTZ & TAA SAM.gov RFI arbitrage MCP.",
+  "repository": {
+    "url": "https://github.com/pjrpjr/sovereign-tariff-fleet",
+    "source": "github"
+  },
+  "version": "1.0.0",
+  "packages": [
+    {
+      "registryType": "pypi",
+      "identifier": "sovereign-tariff-fleet",
+      "version": "1.0.0",
+      "transport": {
+        "type": "stdio"
+      }
+    }
+  ],
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://bazaar.fastmesh.dev/x402/cards/z3_hts_tariff_drawback_inverter_live/mcp"
+    }
+  ]
+}

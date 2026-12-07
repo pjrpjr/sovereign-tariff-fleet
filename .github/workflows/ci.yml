@@ -1,0 +1,39 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Run pure-stdlib statutory & MCP suite
+        run: python3 -W error::ResourceWarning -m unittest discover -s tests -v
+      - name: Run Z3 SMT statutory verification suite
+        run: |
+          pip install z3-solver
+          python3 -W error::ResourceWarning -m unittest discover -s tests -v
+      - name: Build package & verify TG-008 portal invariants
+        run: |
+          pip install build
+          python3 -m build
+          python3 - << 'PY'
+          from pathlib import Path
+          html = Path("docs/index.html").read_text(encoding="utf-8")
+          assert len(html.encode("utf-8")) < 51200, "TG-008: docs/index.html exceeds 50KB"
+          for bad in ("cdn.tailwindcss", "unpkg.com", "jsdelivr", "sslip.io", "/Users/"):
+              assert bad not in html, f"TG-008 leak detected: {bad}"
+          print("TG-008 HTML size bytes:", len(html.encode("utf-8")))
+          PY
