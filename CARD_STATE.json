@@ -14,7 +14,7 @@
   "release_url": "https://github.com/pjrpjr/sovereign-tariff-fleet/releases/tag/v2.1.0",
   "portal_url": "https://pjrpjr.github.io/sovereign-tariff-fleet/",
   "llms_txt_url": "https://pjrpjr.github.io/sovereign-tariff-fleet/llms.txt",
-  "mcp_registry_id": "io.github.pjrpjr/sovereign-tariff-fleet@2.1.0 (publishing via github-oidc on v2.1.0 release)",
+  "mcp_registry_id": "io.github.pjrpjr/sovereign-tariff-fleet@2.1.0 (active, isLatest=true, published 2026-12-07T23:47:45Z via github-oidc)",
   "x402scan_resource_ids": [
     "2032197c-627e-49fc-9488-b464bc3d502e",
     "e3176be4-475f-4049-9951-98b6b25308b7"

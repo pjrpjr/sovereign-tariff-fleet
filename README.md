@@ -37,7 +37,7 @@ sovereign-tariff-fleet --mcp-stdio
 ## Live Hosted Clearing, Registries & Prospect Dossiers
 
 - **Portal & Release**: https://pjrpjr.github.io/sovereign-tariff-fleet/ · https://github.com/pjrpjr/sovereign-tariff-fleet
-- **Official MCP Registry**: `io.github.pjrpjr/sovereign-tariff-fleet` (`2.1.0` `server.json` via `github-oidc` — `https://registry.modelcontextprotocol.io/v0.1/servers?search=sovereign-tariff-fleet`)
+- **Official MCP Registry**: `io.github.pjrpjr/sovereign-tariff-fleet@2.1.0` (`active`, `isLatest: true` — `https://registry.modelcontextprotocol.io/v0.1/servers?search=sovereign-tariff-fleet`)
 - **Causal Bazaar x402 Streamable HTTP Endpoints** (`eip155:8453` Base Mainnet USDC, `10%` ArchiveCache repeat pricing, `$0` fail-closed):
   - `z3_hts_tariff_drawback_inverter_live` (`$0.25`): `https://bazaar.fastmesh.dev/x402/cards/z3_hts_tariff_drawback_inverter_live/mcp` ([card](https://bazaar.fastmesh.dev/card/z3_hts_tariff_drawback_inverter_live))
   - `crossborder_rfi_taa_arbitrage_fleet_live` (`$0.50`): `https://bazaar.fastmesh.dev/x402/cards/crossborder_rfi_taa_arbitrage_fleet_live/mcp` ([card](https://bazaar.fastmesh.dev/card/crossborder_rfi_taa_arbitrage_fleet_live))
