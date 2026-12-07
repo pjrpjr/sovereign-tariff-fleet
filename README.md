@@ -29,10 +29,12 @@ tariff-xray 8504.40
 sovereign-tariff-fleet --mcp-stdio
 ```
 
-## Live Hosted Clearing & Portal
+## Live Hosted Clearing, Registries & Prospect Dossiers
 
-- **Portal**: https://pjrpjr.github.io/sovereign-tariff-fleet/
-- **Causal Bazaar x402 Endpoints**:
-  - `z3_hts_tariff_drawback_inverter_live` (`$0.25` Base Mainnet USDC): https://bazaar.fastmesh.dev/card/z3_hts_tariff_drawback_inverter_live
-  - `crossborder_rfi_taa_arbitrage_fleet_live` (`$0.50` Base Mainnet USDC): https://bazaar.fastmesh.dev/card/crossborder_rfi_taa_arbitrage_fleet_live
+- **Portal & Release**: https://pjrpjr.github.io/sovereign-tariff-fleet/ · https://github.com/pjrpjr/sovereign-tariff-fleet/releases/tag/v1.0.0
+- **Official MCP Registry**: `io.github.pjrpjr/sovereign-tariff-fleet@1.0.0` (`https://registry.modelcontextprotocol.io/v0.1/servers?search=sovereign-tariff-fleet`)
+- **Causal Bazaar x402 Streamable HTTP Endpoints** (`eip155:8453` Base Mainnet USDC, `10%` ArchiveCache repeat pricing, `$0` fail-closed):
+  - `z3_hts_tariff_drawback_inverter_live` (`$0.25`): `https://bazaar.fastmesh.dev/x402/cards/z3_hts_tariff_drawback_inverter_live/mcp` ([card](https://bazaar.fastmesh.dev/card/z3_hts_tariff_drawback_inverter_live))
+  - `crossborder_rfi_taa_arbitrage_fleet_live` (`$0.50`): `https://bazaar.fastmesh.dev/x402/cards/crossborder_rfi_taa_arbitrage_fleet_live/mcp` ([card](https://bazaar.fastmesh.dev/card/crossborder_rfi_taa_arbitrage_fleet_live))
+- **SEC EDGAR Contingency Dossiers**: [`dossiers/`](./dossiers/) (`VICR`, `RVP`, `KOSS`, `HELE`)
 - **License**: MIT

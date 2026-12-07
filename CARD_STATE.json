@@ -1,0 +1,67 @@
+{
+  "card_id": "crossborder-tariff-sovereignty-fleet",
+  "conversation_id": "7bb624d5-5183-44f2-b8e9-df8ff79bdbbf",
+  "scale": "civilization",
+  "layer": "L2_sovereign_organism",
+  "tier": "curated",
+  "mother": "ultimate-wish-machine",
+  "taste_axioms": ["TG-016", "TG-017", "TG-019", "TG-020", "TG-024"],
+  "stage": "S2_TECH_PASS",
+  "stranger_cash_usd": 0.0,
+  "repo_url": "https://github.com/pjrpjr/sovereign-tariff-fleet",
+  "release_url": "https://github.com/pjrpjr/sovereign-tariff-fleet/releases/tag/v1.0.0",
+  "portal_url": "https://pjrpjr.github.io/sovereign-tariff-fleet/",
+  "mcp_registry_id": "io.github.pjrpjr/sovereign-tariff-fleet@1.0.0",
+  "directory_prs": [
+    "https://github.com/Recall-Kitchen/awesome-x402-mcp-services/pull/198",
+    "https://github.com/xpaysh/awesome-x402/pull/2537",
+    "https://github.com/paidmcp/directory/pull/58"
+  ],
+  "bazaar_pr": "https://github.com/pjrpjr/causal-bazaar-cards/pull/25",
+  "bazaar_cards": [
+    {
+      "card_id": "z3_hts_tariff_drawback_inverter_live",
+      "hand_id": "h_z3_hts_tariff_drawback_inverter_v1",
+      "owner_id": "p2p_9c0d3f3e50ff",
+      "price_micros": 250000,
+      "x402_mcp_url": "https://bazaar.fastmesh.dev/x402/cards/z3_hts_tariff_drawback_inverter_live/mcp",
+      "cold_verified_runs": ["r_c6522fa16adc", "r_3cf0487e59fb", "r_d21ffcd82986", "r_6603bc6ef3b3"],
+      "archive_cache_runs": ["r_4d9163929471"],
+      "fail_closed_zero_runs": ["r_c7d7e3401555", "r_45c920f22200"]
+    },
+    {
+      "card_id": "crossborder_rfi_taa_arbitrage_fleet_live",
+      "hand_id": "h_crossborder_rfi_taa_arbitrage_v1",
+      "owner_id": "p2p_9c0d3f3e50ff",
+      "price_micros": 500000,
+      "x402_mcp_url": "https://bazaar.fastmesh.dev/x402/cards/crossborder_rfi_taa_arbitrage_fleet_live/mcp",
+      "cold_verified_runs": ["r_0c438d9c6f11", "r_19cbc16d3ce5", "r_8bcd17ce7bc6", "r_dfa8c3ca7a58"],
+      "archive_cache_runs": ["r_f3b359468ead"],
+      "fail_closed_zero_runs": ["r_052a07d7ee7d"]
+    }
+  ],
+  "used_cards": [
+    "usitc_ch99_sec301_drawback_elig_quark",
+    "sg_un_comtrade_wits_hs_tariff_trade_flow",
+    "sg_crossborder_hs_tariff_dual_use_customs_arbitrage",
+    "us_govcon_renewal_cliff_and_pricing_intel",
+    "gleif_iso17442_lei_graph_quark_live",
+    "bazaar_people_verified_outreach_v2",
+    "verifiable_savings_x402_invoice_molecule",
+    "multi_tsa_rfc3161_failover_molecule"
+  ],
+  "hunting_daemon": {
+    "host": "racknerd",
+    "unit": "crossborder-tariff-fleet.service",
+    "health_url": "http://127.0.0.1:18896/health",
+    "status": "active"
+  },
+  "prospect_dossiers": [
+    "dossiers/VICR_tariff_drawback_dossier.md",
+    "dossiers/HELE_tariff_drawback_dossier.md",
+    "dossiers/KOSS_tariff_drawback_dossier.md",
+    "dossiers/RVP_tariff_drawback_dossier.md"
+  ],
+  "blocking_gates": ["G-38", "G-39", "G-14"],
+  "updated_at_utc": "2026-12-07T21:15:00Z"
+}

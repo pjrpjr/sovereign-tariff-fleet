@@ -1,0 +1,21 @@
+# VICR — VICOR CORP | Live SEC EDGAR & LEI Recovery Dossier
+
+- **CIK**: `0000751978` | **SIC**: Electronic Components, NEC | **GLEIF LEI**: `5299005KMQOTR6B51F09`
+- **Headquarters**: 25 FRONTAGE ROAD, ANDOVER, MA 01810
+- **Domain Target**: `vicorpower.com` | **Phone**: `(978) 470-2900`
+- **Applicable Engines**: Stage 1 (`19 U.S.C. § 1313(j)(2)` Substitution Drawback) + Stage 2 (US FTZ `19 CFR § 146.65` / USMCA RVC) + Stage 3 (TAA `48 CFR § 25.4`)
+
+## Verified Primary SEC EDGAR Disclosures
+### Form 10-Q (Filed 2026-10-26) — [EDGAR Source](https://www.sec.gov/Archives/edgar/data/751978/000119312526431231/vicr-20260930.htm)
+- > ble to the favorable impact from higher sales volume, including royalty revenue, and a decrease in freight-in and tariff spending of $2,240,000 (net of approximately $2,768,000 in duty drawback recovery in the third quarter of 2026 of previously paid tariffs and $11,000 in duty drawback recovery in the second quarter of 2026 of previously paid tariffs). • Backlog, which represents the total value of orders for products for which shipment is scheduled within the next 12 months, was approximately $406,043,000 at the end of the th
+- > r sales volume, offset by unfavorable sales mix on the increased sales volume and slightly increased freight-in and tariff spending of $159,000 (net of approximately $2,768,000 in duty drawback recovery in the third quarter of 2026 and $712,000 in duty drawback recovery in the third quarter of 2025 of previously paid tariffs). Selling, general and administrative expenses were $38,563,000 for the third quarter of 2026, an increase of $15,816,000, or 69.5%, from $22,747,000 for the third quarter of 2025. Selling, general and admi
+- > in the second quarter of 2025, unfavorable sales mix on the increased sales volume, and increased freight-in and tariff spending of $3,713,000 (net of approximately $2,972,000 in duty drawback recovery in the nine months ended September 30, 2026 and $712,000 in duty drawback recovery in the nine months ended September 30, 2025 of previously paid tariffs). - 21 - Table of Contents VICOR CORPORATION Management’s Discussion and Analysis of Financial Condition and Results of Operations September 30, 2026 Selling, general and admin
+
+### Form 10-Q (Filed 2026-07-29) — [EDGAR Source](https://www.sec.gov/Archives/edgar/data/751978/000119312526322462/vicr-20260630.htm)
+- > e to the favorable impact from higher sales volume, including royalty revenue, offset by an increase in freight-in and tariff spending of $704,000 (net of approximately $11,000 in duty drawback recovery in the second quarter of 2026 and $193,000 in duty drawback recovery in the first quarter of 2026 of previously paid tariffs). • Backlog, which represents the total value of orders for products for which shipment is scheduled within the next 12 months, was approximately $379,736,000 at the end of the second quarter of 2026, as c
+- > f production efficiencies offset by unfavorable sales mix on the increased sales volume and increased freight-in and tariff spending of $1,328,000 (net of approximately $11,000 in duty drawback recovery in the second quarter of 2026 and $0 in duty drawback recovery in the second quarter of 2025 of previously paid tariffs). Selling, general and administrative expenses were $27,601,000 for the second quarter of 2026, a decrease of $351,000, or 1.3%, from $27,952,000 for the second quarter of 2025. Selling, general and administrat
+- > ding higher royalty revenue, and the favorable impact of production efficiencies offset by increased freight-in and tariff spending of $3,554,000 (net of approximately $204,000 in duty drawback recovery in the six months ended June 30, 2026 and $0 in duty drawback recovery in the six months ended June 30, 2025 of previously paid tariffs). Selling, general and administrative expenses were $50,793,000 for the six months ended June 30, 2026, a decrease of $2,296,000, or 4.3%, compared to $53,089,000 for the six months ended June 3
+
+## Actionable Zero-Capex Engagement Proposal
+- Contingent-fee `19 U.S.C. § 1313(j)(2)` unused substitution drawback audit + CBP Phase 1-3 IEEPA reconciliation (filed via licensed US Customs Broker / ACE portal, zero upfront retainer).
+- Live API Audit Endpoint: `https://bazaar.fastmesh.dev/x402/cards/z3_hts_tariff_drawback_inverter_live/mcp`
