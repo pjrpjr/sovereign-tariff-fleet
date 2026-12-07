@@ -95,6 +95,9 @@ TOOLS: list[dict[str, Any]] = [
                 "post_import_ai_optional": {"type": "boolean", "default": True},
                 "software_not_condition_of_sale": {"type": "boolean", "default": True},
                 "post_import_intelligence_value_usd": {"type": "number", "default": 0},
+                "candidate_assembly_hubs": {"type": "array", "items": {"type": "string"}},
+                "rvc_threshold_pct": {"type": "string", "default": "35%"},
+                "usitc_special_fta_iso2": {"type": "array", "items": {"type": "string"}},
             },
             "required": ["finished_hts_code", "total_retail_or_b2b_price_usd", "components"],
         },
@@ -166,9 +169,16 @@ def _parse_origin_scenario(args: dict[str, Any]) -> OriginSplitScenario:
             sec301_rate=to_fraction(c.get("sec301_rate", "0%")),
             ad_cvd_rate=to_fraction(c.get("ad_cvd_rate", "0%")),
             sec232_rate=to_fraction(c.get("sec232_rate", "0%")),
+            weight_kg=to_fraction(c.get("weight_kg", "0.5")),
             undergoes_tariff_shift=bool(c.get("undergoes_tariff_shift", True)),
         )
         for c in args["components"]
+    )
+    raw_hubs = args.get("candidate_assembly_hubs")
+    hubs = (
+        tuple(str(h).strip().upper() for h in raw_hubs if str(h).strip())
+        if isinstance(raw_hubs, (list, tuple))
+        else ("CN", "MX", "VN", "SG", "PL", "US_FTZ")
     )
     return OriginSplitScenario(
         sku_id=str(args.get("sku_id", "SKU-1")),
@@ -179,6 +189,7 @@ def _parse_origin_scenario(args: dict[str, Any]) -> OriginSplitScenario:
         finished_sec301_rate_if_cn=to_fraction(args.get("finished_sec301_rate_if_cn", "25%")),
         total_retail_or_b2b_price_usd=to_fraction(args["total_retail_or_b2b_price_usd"]),
         components=comps,
+        candidate_assembly_hubs=hubs,
         local_assembly_value_add_usd=to_fraction(args.get("local_assembly_value_add_usd", 0)),
         local_substance_kwh_monthly=int(args.get("local_substance_kwh_monthly", 5000)),
         local_substance_ftes=int(args.get("local_substance_ftes", 8)),
@@ -186,6 +197,8 @@ def _parse_origin_scenario(args: dict[str, Any]) -> OriginSplitScenario:
         post_import_ai_optional=bool(args.get("post_import_ai_optional", True)),
         software_not_condition_of_sale=bool(args.get("software_not_condition_of_sale", True)),
         post_import_intelligence_value_usd=to_fraction(args.get("post_import_intelligence_value_usd", 0)),
+        ip_entity_iso2=str(args.get("ip_entity_iso2", "SG")),
+        rvc_threshold_pct=to_fraction(args.get("rvc_threshold_pct", "35%")),
     )
 
 
@@ -214,7 +227,13 @@ def handle_tool_call(name: str, args: dict[str, Any]) -> dict[str, Any]:
         )
     if name == "tariff_tree_invert":
         sc = _parse_origin_scenario(args)
-        return invert_tariff_tree(sc)
+        raw_fta = args.get("usitc_special_fta_iso2")
+        fta_iso2 = (
+            frozenset(str(x).strip().upper() for x in raw_fta if str(x).strip())
+            if isinstance(raw_fta, (list, tuple))
+            else None
+        )
+        return invert_tariff_tree(sc, usitc_special_fta_iso2=fta_iso2)
     if name == "rfi_taa_capture_scan":
         sam = fetch_sam_gov_rfi_opportunities(query=str(args.get("query") or "sensor OR router OR hardware"))
         ted = fetch_eu_ted_tenders(limit=4)
@@ -254,7 +273,7 @@ def serve_stdio_mcp() -> int:
                 "result": {
                     "protocolVersion": "2024-11-05",
                     "capabilities": {"tools": {}},
-                    "serverInfo": {"name": "sovereign-tariff-fleet", "version": "2.0.0"},
+                    "serverInfo": {"name": "sovereign-tariff-fleet", "version": "2.0.1"},
                     "instructions": MCP_INSTRUCTIONS,
                 },
             }
@@ -288,8 +307,12 @@ def xray_cli() -> int:
     ap = argparse.ArgumentParser(description="Instant Uncastrated Sovereign Tariff & Drawback X-Ray CLI v2.0")
     ap.add_argument("query", nargs="?", default="8507.60")
     ap.add_argument("--sam-query", default="inverter OR sensor OR router")
+    ap.add_argument("--proposed-origin", default="MX", help="Candidate TAA assembly hub ISO-2 (default: MX)")
     ap.add_argument("--bom-json", default="", help="Optional JSON path containing an OriginSplitScenario BOM")
     ap.add_argument("--lots-json", default="", help="Optional JSON path containing {'imports':[...],'exports':[...]}")
+    ap.add_argument("--incumbent-usd", default="", help="Optional real incumbent unit price benchmark (USD)")
+    ap.add_argument("--landed-usd", default="", help="Optional real landed TAA unit cost quote (USD)")
+    ap.add_argument("--annual-cogs-usd", default="", help="Optional real annual imported COGS (USD)")
     args = ap.parse_args()
 
     sc = _parse_origin_scenario(json.loads(Path(args.bom_json).read_text(encoding="utf-8"))) if args.bom_json else None
@@ -302,9 +325,13 @@ def xray_cli() -> int:
     packet = run_live_tariff_xray(
         hts_or_keyword=args.query,
         sam_query=args.sam_query,
+        proposed_origin_iso2=args.proposed_origin,
         import_lots=imps,
         export_lots=exps,
         origin_scenario=sc,
+        incumbent_unit_benchmark_usd=parse_optional_fraction(args.incumbent_usd),
+        landed_unit_cost_usd=parse_optional_fraction(args.landed_usd),
+        annual_imported_cogs_usd=parse_optional_fraction(args.annual_cogs_usd),
     )
     print(json.dumps(packet, indent=2, ensure_ascii=False))
     return 0

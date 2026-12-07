@@ -1,4 +1,4 @@
-# HANDOFF — Sovereign Tariff & RFP Arbitrage Fleet v2.0.0 (`crossborder-tariff-sovereignty-fleet`)
+# HANDOFF — Sovereign Tariff & RFP Arbitrage Fleet v2.0.1 (`crossborder-tariff-sovereignty-fleet`)
 
 - **Scale / Layer**: `civilization` / `L2_sovereign_organism` (`curated`) · **Mother**: `ultimate-wish-machine` · **Session**: `7bb624d5-5183-44f2-b8e9-df8ff79bdbbf`
 - **Lifecycle / Red-Team Verdict**: **`HUNTING` (`S2_TECH_PASS` under TG-030/TG-032/TG-033 v3.0)** · **`S3_STRANGER_CASH = $0.00`**
@@ -9,8 +9,9 @@
     3. Replaced all fake `z3.BoolVal(bool(...))` wrappers in `z3_core.py` with real symbolic Z3 SMT/Optimize decision variables (`z3.Int`, `z3.Real`, `z3.Bool`, `z3.Optimize`) — including pure-LIA LCM global drawback bipartite optimization, joint coupled RVC × WTO Art. 8(1)(c) partial decoupling, per-component US FTZ `NPF`/`PF` optimization, and Z3 FAR-15 bid-cliff SAT/UNSAT optimization.
     4. Replaced all substring keyword score adders and static corridor ratio tables (`0.35/0.85/0.90/0.80`) with structured Federal Register agency/CFR/deadline classification and USITC/Z3-derived corridor rates.
     5. Installed `z3-solver==5.5.0.0` in RackNerd `.venv` and upgraded `crossborder-tariff-fleet.service` to v2.0.0 (`solver_backend: z3_smt_optimize`, 6/6 live `.gov`/EU sources green).
-    6. Froze immutable `AMBITION_CONTRACT.json` (`ambition-contract/2.0`) and verified live 3-target metamorphic variance (`evidence/live_probe_850760.json` vs `854143` vs `870829`) via `--metamorphic-diff`.
-    7. Opened `pjrpjr/causal-bazaar-cards` [PR #30](https://github.com/pjrpjr/causal-bazaar-cards/pull/30) upgrading both live Causal Bazaar x402 cards (`z3_hts_tariff_drawback_inverter_live` & `crossborder_rfi_taa_arbitrage_fleet_live`) to zero-fabrication v2.0.0.
+    6. Froze immutable `AMBITION_CONTRACT.json` (`ambition-contract/2.0`) and verified live 4-target metamorphic variance (`evidence/live_probe_850760.json`, `854143`, `870829`, `847150`) via `--metamorphic-diff`.
+    7. Opened & synced `pjrpjr/causal-bazaar-cards` [PR #30](https://github.com/pjrpjr/causal-bazaar-cards/pull/30) upgrading both live Causal Bazaar x402 cards (`z3_hts_tariff_drawback_inverter_live` & `crossborder_rfi_taa_arbitrage_fleet_live`) to zero-fabrication v2.0.1.
+    8. **v2.0.1 Statutory & Adversarial Hardening**: Classified Chapter 99 surcharges by statutory authority & country scope (`9903.88` CN Sec.301 vs `9903.45` global Sec.201/Note 42 + `+$0.38/watt` specific notes vs `9903.80/81/85` Sec.232 barred from drawback vs `9903.41` JP Note 5 excluded from CN), enforced `19 CFR § 146.65` PF mandates on Sec.301/Sec.232/global Ch.99 in US FTZ, fixed leading-zero Chapters 01–09 HTS8 matching & 2-leap-day 5-year drawback windows, replaced pure-stdlib greedy fallback with exact Min-Cost Max-Flow bipartite optimization, fixed per-hub FTA originating territory RVC (`DE`/`JP` non-originating under USMCA), guarded US FTZ TAA substantial transformation & SEC XBRL FY-vs-Q4 duration selection, and hardened HTTP `POST /mcp` JSON-RPC error handling.
 
 ## Per-Pillar Limb Fidelity Scorecard (`AMBITION_CONTRACT.json`)
 - `P1_Z3_SYMBOLIC_TARIFF_AND_DRAWBACK_SOLVER`: **`FORGED_VERIFIED`** (`z3_core.py`, `models.py`; live `--metamorphic-diff` PASS on `8507.60` `3.4%` vs `8541.43` `0%+15% Ch.99` vs `8708.29` `2.5%`).

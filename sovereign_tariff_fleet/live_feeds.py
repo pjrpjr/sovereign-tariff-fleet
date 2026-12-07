@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from contextlib import closing
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from fractions import Fraction
 import hashlib
 import ipaddress
@@ -22,6 +22,8 @@ from urllib.request import Request, urlopen
 from .models import (
     GovConOpportunity,
     USITCRateSchedule,
+    classify_ch99_entry,
+    compute_ch99_rate_for_hub,
     normalize_hts,
     parse_ch99_incremental_rate,
     parse_optional_fraction,
@@ -100,8 +102,10 @@ def _http_fetch(
             raw = resp.read()
             st = int(resp.status)
     except HTTPError as exc:
-        raw_err = exc.read().decode("utf-8", "replace")[:400]
-        return {"ok": False, "http_status": int(exc.code), "url": url, "error": raw_err}
+        with closing(exc):
+            raw_err = exc.read().decode("utf-8", "replace")[:400]
+            code = int(exc.code)
+        return {"ok": False, "http_status": code, "url": url, "error": raw_err}
     except (URLError, OSError) as exc:
         return {"ok": False, "http_status": 0, "url": url, "error": str(exc)[:240]}
 
@@ -143,10 +147,12 @@ def fetch_usitc_hts(keyword_or_hts: str, *, limit: int = 15, timeout: float = 15
 
     q_digits = normalize_hts(q)
     rows: list[dict[str, Any]] = []
-    ch99_rows: list[dict[str, Any]] = []
+    raw_ch99_items: list[tuple[str, str, Any, str]] = []
     primary_row: dict[str, Any] | None = None
 
     for row in items:
+        if not isinstance(row, dict):
+            continue
         htsno = str(row.get("htsno") or "").strip()
         digits = normalize_hts(htsno)
         add_duties = row.get("additionalDuties")
@@ -159,11 +165,12 @@ def fetch_usitc_hts(keyword_or_hts: str, *, limit: int = 15, timeout: float = 15
         col2_frac = parse_usitc_rate_fraction(other_raw)
         fta_iso2 = sorted(parse_usitc_special_fta_iso2(spec_raw))
         has_sec301 = ("9903.88" in fn_str) or ("301" in fn_str) or ("9903.88" in str(add_duties or ""))
+        clean_desc = re.sub(r"<[^>]+>", " ", str(row.get("description") or "")).strip()
 
         parsed_row = {
             "htsno": htsno,
             "hts_digits": digits,
-            "description": re.sub(r"<[^>]+>", " ", str(row.get("description") or "")).strip(),
+            "description": clean_desc,
             "general_mfn_rate": gen_raw,
             "general_mfn_pct": float(round(mfn_frac * 100, 4)) if mfn_frac is not None else None,
             "special_rate": spec_raw,
@@ -176,16 +183,7 @@ def fetch_usitc_hts(keyword_or_hts: str, *, limit: int = 15, timeout: float = 15
         }
 
         if digits.startswith("99"):
-            ch99_rate = parse_ch99_incremental_rate(gen_raw)
-            ch99_rows.append({
-                "htsno": htsno,
-                "hts_digits": digits,
-                "description": parsed_row["description"][:220],
-                "general_rate_raw": gen_raw,
-                "incremental_rate_pct": float(round(ch99_rate * 100, 4)) if ch99_rate is not None else None,
-                "is_sec301_9903_88": digits.startswith("990388"),
-                "is_suspension_9902": digits.startswith("9902"),
-            })
+            raw_ch99_items.append((htsno, clean_desc, gen_raw, spec_raw))
         else:
             if len(rows) < max(1, min(limit, 50)):
                 rows.append(parsed_row)
@@ -200,26 +198,45 @@ def fetch_usitc_hts(keyword_or_hts: str, *, limit: int = 15, timeout: float = 15
                 primary_row = r
                 break
 
+    primary_hts8 = primary_row["hts_digits"][:8] if primary_row is not None else ""
+    ch99_rows: list[dict[str, Any]] = [
+        classify_ch99_entry(htsno, desc, gen_raw, spec_raw, primary_hts8=primary_hts8)
+        for htsno, desc, gen_raw, spec_raw in raw_ch99_items
+    ]
+
     schedule: USITCRateSchedule | None = None
     if primary_row is not None:
-        ch99_add_rates = [
-            parse_ch99_incremental_rate(c["general_rate_raw"])
-            for c in ch99_rows
-            if not c["is_suspension_9902"]
-        ]
-        valid_ch99 = [r for r in ch99_add_rates if r is not None and r > 0]
-        max_ch99 = max(valid_ch99) if valid_ch99 else Fraction(0)
+        mfn_base = parse_usitc_rate_fraction(primary_row["general_mfn_rate"])
+        mfn_for_calc = mfn_base or Fraction(0)
+        cn_ch99_rate, _ = compute_ch99_rate_for_hub(ch99_rows, mfn_for_calc, "CN")
+        drawback_elig_rates: list[Fraction] = []
+        specific_notes: list[str] = []
+        for c in ch99_rows:
+            if not c["is_surcharge"] or not c["matches_primary_hts"]:
+                continue
+            if c.get("specific_duty_text"):
+                specific_notes.append(f"{c['htsno']}: {c['specific_duty_text']}")
+            if c.get("drawback_eligible") and c.get("incremental_rate_pct") is not None:
+                r = Fraction(str(c["incremental_rate_pct"])) / 100
+                eff = r if c.get("is_additive", True) else max(Fraction(0), r - mfn_for_calc)
+                if eff > 0:
+                    drawback_elig_rates.append(eff)
+        drawback_ch99 = max(drawback_elig_rates) if drawback_elig_rates else Fraction(0)
         schedule = USITCRateSchedule(
-            hts_code=primary_row["hts_digits"][:8],
+            hts_code=primary_hts8,
             description=primary_row["description"],
-            general_mfn_rate=parse_usitc_rate_fraction(primary_row["general_mfn_rate"]),
+            general_mfn_rate=mfn_base,
             column2_other_rate=parse_usitc_rate_fraction(primary_row["other_rate"]),
             special_raw=primary_row["special_rate"],
             special_fta_iso2=frozenset(primary_row["special_fta_iso2"]),
             ch99_surcharges=tuple(ch99_rows[:12]),
-            max_observed_ch99_add_rate=max_ch99,
+            max_observed_ch99_add_rate=cn_ch99_rate,
+            cn_applicable_ch99_rate=cn_ch99_rate,
+            drawback_eligible_ch99_rate=drawback_ch99,
+            ch99_specific_duty_notes=tuple(specific_notes[:8]),
             sec301_footnote_detected=bool(
-                primary_row["sec301_footnote_detected"] or any(c["is_sec301_9903_88"] for c in ch99_rows)
+                primary_row["sec301_footnote_detected"]
+                or any(c["is_sec301_9903_88"] and c["matches_primary_hts"] for c in ch99_rows)
             ),
             raw_http_sha256=res["raw_http_sha256"],
             source_url=url,
@@ -291,7 +308,12 @@ def fetch_federal_register(term: str, *, agency: str | None = None, per_page: in
     res = _http_fetch(url, timeout=timeout)
     if not res.get("ok"):
         return {"ok": False, "source": "federalregister.gov", "error": res.get("error", "fedreg_failed"), "url": url}
-    data = json.loads(res["text"])
+    try:
+        data = json.loads(res["text"])
+    except Exception as exc:
+        return {"ok": False, "source": "federalregister.gov", "error": f"bad_json:{exc}", "url": url}
+    if not isinstance(data, dict):
+        return {"ok": False, "source": "federalregister.gov", "error": "unexpected_payload_type", "url": url}
     results = [
         {
             "document_number": d.get("document_number"),
@@ -322,32 +344,62 @@ def fetch_federal_register(term: str, *, agency: str | None = None, per_page: in
     }
 
 
+def _xbrl_is_full_year_or_instant(row: Mapping[str, Any]) -> bool:
+    """Reject 3-month Q4 duration facts inside 10-K filings while preserving FY (12-month) & instant balance-sheet facts."""
+    start_s = str(row.get("start") or "").strip()[:10]
+    end_s = str(row.get("end") or "").strip()[:10]
+    if not start_s:
+        # Instantaneous balance-sheet fact (e.g. InventoryNet)
+        return True
+    if not end_s:
+        return False
+    try:
+        dur_days = (date.fromisoformat(end_s) - date.fromisoformat(start_s)).days
+    except ValueError:
+        return False
+    return dur_days >= 300
+
+
 def _extract_latest_xbrl_usd(usgaap: Mapping[str, Any], tag_candidates: tuple[str, ...]) -> dict[str, Any] | None:
-    """Pick the latest audited annual 10-K USD fact from SEC XBRL companyfacts."""
-    for tag in tag_candidates:
+    """Pick the latest audited full-year 10-K/20-F USD fact across all candidate tags (never picking Q4 over FY)."""
+    candidates: list[tuple[tuple[str, int, str, int], dict[str, Any]]] = []
+    for tag_rank, tag in enumerate(tag_candidates):
         node = usgaap.get(tag)
         if not isinstance(node, dict):
             continue
         usd_rows = (node.get("units") or {}).get("USD") or []
-        annuals = [
-            r for r in usd_rows
-            if isinstance(r, dict)
-            and r.get("form") in ("10-K", "20-F", "10-K/A")
-            and isinstance(r.get("val"), (int, float))
-            and not isinstance(r.get("val"), bool)
-        ]
-        if annuals:
-            annuals.sort(key=lambda r: (str(r.get("end") or ""), str(r.get("filed") or "")))
-            latest = annuals[-1]
-            return {
-                "xbrl_tag": tag,
-                "val_usd": float(latest["val"]),
-                "fy": latest.get("fy"),
-                "end": latest.get("end"),
-                "filed": latest.get("filed"),
-                "accn": latest.get("accn"),
-            }
-    return None
+        for r in usd_rows:
+            if (
+                isinstance(r, dict)
+                and r.get("form") in ("10-K", "20-F", "10-K/A")
+                and isinstance(r.get("val"), (int, float))
+                and not isinstance(r.get("val"), bool)
+                and _xbrl_is_full_year_or_instant(r)
+            ):
+                fp_bonus = 1 if str(r.get("fp") or "").upper() == "FY" else 0
+                sort_key = (
+                    str(r.get("end") or ""),
+                    fp_bonus,
+                    str(r.get("filed") or ""),
+                    -tag_rank,
+                )
+                candidates.append(
+                    (
+                        sort_key,
+                        {
+                            "xbrl_tag": tag,
+                            "val_usd": float(r["val"]),
+                            "fy": r.get("fy"),
+                            "end": r.get("end"),
+                            "filed": r.get("filed"),
+                            "accn": r.get("accn"),
+                        },
+                    )
+                )
+    if not candidates:
+        return None
+    candidates.sort(key=lambda pair: pair[0])
+    return candidates[-1][1]
 
 
 def fetch_sec_xbrl_companyfacts(cik: str, *, timeout: float = 15.0) -> dict[str, Any]:
@@ -403,20 +455,26 @@ def fetch_sec_edgar_tariff_filers(
     *,
     forms: str = "10-K,10-Q",
     start_dt: str = "2025-01-01",
-    end_dt: str = "2026-12-31",
+    end_dt: str = "",
     limit: int = 8,
     enrich_xbrl: bool = True,
     timeout: float = 15.0,
 ) -> dict[str, Any]:
     """Query live SEC EDGAR Full-Text Search & enrich top filers with submissions + XBRL audited financials."""
+    eff_end = end_dt.strip() or datetime.now(timezone.utc).date().isoformat()
     url = (
         "https://efts.sec.gov/LATEST/search-index?"
-        + urlencode({"q": query, "forms": forms, "dateRange": "custom", "startdt": start_dt, "enddt": end_dt})
+        + urlencode({"q": query, "forms": forms, "dateRange": "custom", "startdt": start_dt, "enddt": eff_end})
     )
     res = _http_fetch(url, headers={"User-Agent": USER_AGENT_SEC}, timeout=timeout)
     if not res.get("ok"):
         return {"ok": False, "source": "efts.sec.gov", "error": res.get("error", "sec_failed"), "url": url}
-    data = json.loads(res["text"])
+    try:
+        data = json.loads(res["text"])
+    except Exception as exc:
+        return {"ok": False, "source": "efts.sec.gov", "error": f"bad_json:{exc}", "url": url}
+    if not isinstance(data, dict):
+        return {"ok": False, "source": "efts.sec.gov", "error": "unexpected_payload_type", "url": url}
     hits = (data.get("hits") or {}).get("hits") or []
     seen_ciks: set[str] = set()
     filers: list[dict[str, Any]] = []
@@ -541,8 +599,9 @@ def fetch_usaspending_benchmarks(
     timeout: float = 15.0,
 ) -> dict[str, Any]:
     """Query live US Treasury USASpending API v2 for real historical contract awards & incumbent recipients."""
+    today_iso = datetime.now(timezone.utc).date().isoformat()
     filters: dict[str, Any] = {
-        "time_period": [{"start_date": "2024-01-01", "end_date": "2026-12-31"}],
+        "time_period": [{"start_date": "2024-01-01", "end_date": today_iso}],
         "award_type_codes": ["A", "B", "C", "D"],
     }
     naics_clean = re.sub(r"\D", "", str(naics_code or ""))
@@ -641,22 +700,35 @@ def fetch_sam_gov_rfi_opportunities(
     res = _http_fetch(url, timeout=timeout)
     if not res.get("ok"):
         return {"ok": False, "source": "sam.gov", "error": res.get("error", "sam_failed"), "url": url}
-    data = json.loads(res["text"])
+    try:
+        data = json.loads(res["text"])
+    except Exception as exc:
+        return {"ok": False, "source": "sam.gov", "error": f"bad_json:{exc}", "url": url}
+    if not isinstance(data, dict):
+        return {"ok": False, "source": "sam.gov", "error": "unexpected_payload_type", "url": url}
     raw_results = (data.get("_embedded") or {}).get("results") or []
     opps: list[GovConOpportunity] = []
     usaspending_cache: dict[tuple[str, str], dict[str, Any]] = {}
 
     for idx, r in enumerate(raw_results):
+        if not isinstance(r, dict):
+            continue
         oid = str(r.get("_id") or "")
-        ntype = str((r.get("type") or {}).get("value") or r.get("type") or "")
+        raw_type = r.get("type")
+        ntype = str(raw_type.get("value") or "") if isinstance(raw_type, dict) else str(raw_type or "")
         org = ""
         hier = r.get("organizationHierarchy") or []
-        if isinstance(hier, list) and hier:
+        if isinstance(hier, list) and hier and isinstance(hier[0], dict):
             org = str(hier[0].get("name") or "")
         naics_val = ""
         naics = r.get("naics")
         if isinstance(naics, list) and naics:
-            naics_val = str(naics[0].get("code") if isinstance(naics[0], dict) else naics[0])
+            first_n = naics[0]
+            if isinstance(first_n, dict):
+                codes = first_n.get("code")
+                naics_val = str(codes[0]) if isinstance(codes, list) and codes else str(codes or "")
+            else:
+                naics_val = str(first_n)
         elif naics:
             naics_val = str(naics)
 
@@ -742,11 +814,15 @@ def _first_localized_str(val: Any) -> str:
 
 def fetch_eu_ted_tenders(
     *,
-    query: str = "publication-date >= 20261101 AND estimated-value-proc > 0",
+    query: str = "",
     limit: int = 5,
     timeout: float = 15.0,
 ) -> dict[str, Any]:
     """Fetch live EU TED v3 tenders with real published procedure values & currencies (ZERO synthetic fallbacks)."""
+    eff_query = query.strip()
+    if not eff_query:
+        since_yyyymmdd = (datetime.now(timezone.utc).date() - timedelta(days=45)).strftime("%Y%m%d")
+        eff_query = f"publication-date >= {since_yyyymmdd} AND estimated-value-proc > 0"
     url = "https://api.ted.europa.eu/v3/notices/search"
     fields = [
         "ND",
@@ -760,7 +836,7 @@ def fetch_eu_ted_tenders(
         "deadline-receipt-tender-date-lot",
         "notice-type",
     ]
-    payload = json.dumps({"query": query, "fields": fields, "limit": max(1, min(limit, 20))}).encode()
+    payload = json.dumps({"query": eff_query, "fields": fields, "limit": max(1, min(limit, 20))}).encode()
     res = _http_fetch(
         url,
         method="POST",
@@ -770,10 +846,17 @@ def fetch_eu_ted_tenders(
     )
     if not res.get("ok"):
         return {"ok": False, "source": "api.ted.europa.eu", "error": res.get("error", "ted_failed"), "url": url}
-    data = json.loads(res["text"])
+    try:
+        data = json.loads(res["text"])
+    except Exception as exc:
+        return {"ok": False, "source": "api.ted.europa.eu", "error": f"bad_json:{exc}", "url": url}
+    if not isinstance(data, dict):
+        return {"ok": False, "source": "api.ted.europa.eu", "error": "unexpected_payload_type", "url": url}
     notices = data.get("notices") or []
     opps: list[GovConOpportunity] = []
     for n in notices:
+        if not isinstance(n, dict):
+            continue
         title = _first_localized_str(n.get("notice-title"))
         buyer = _first_localized_str(n.get("buyer-name"))
         nd = str(n.get("ND") or n.get("publication-number") or "")
@@ -784,6 +867,8 @@ def fetch_eu_ted_tenders(
         val_raw = n.get("estimated-value-proc")
         if isinstance(val_raw, list) and val_raw:
             val_raw = val_raw[0]
+        if isinstance(val_raw, dict):
+            val_raw = val_raw.get("value")
         published_val = parse_optional_fraction(val_raw)
         est_usd = published_val if (published_val is not None and currency == "USD") else None
         dl_raw = n.get("deadline-receipt-tender-date-lot")
@@ -861,7 +946,11 @@ def dispatch_verified_dossier_via_resend(
     )
     if not res.get("ok"):
         return {"ok": False, "source": "api.resend.com", "http_status": res.get("http_status"), "error": res.get("error")}
-    return {"ok": True, "source": "api.resend.com", "response": json.loads(res["text"])}
+    try:
+        resp_obj = json.loads(res["text"])
+    except Exception as exc:
+        return {"ok": False, "source": "api.resend.com", "error": f"bad_json:{exc}"}
+    return {"ok": True, "source": "api.resend.com", "response": resp_obj}
 
 
 def load_bazaar_key() -> str:
@@ -896,7 +985,12 @@ def invoke_bazaar_card(
     if not key:
         return {"ok": False, "error": "missing_bazaar_key", "card_id": card_id}
     url = f"https://bazaar.fastmesh.dev/use/{quote(card_id, safe='')}"
-    body = json.dumps({"inputs": dict(inputs), "max_price_micros": int(max_price_micros)}).encode("utf-8")
+    body = json.dumps({
+        "inputs": dict(inputs),
+        "idem_key": idem_key,
+        "max_price_micros": int(max_price_micros),
+        "max_cost_micros": int(max_price_micros),
+    }).encode("utf-8")
     res = _http_fetch(
         url,
         method="POST",
@@ -910,4 +1004,7 @@ def invoke_bazaar_card(
     )
     if not res.get("ok"):
         return {"ok": False, "card_id": card_id, "error": res.get("error", "bazaar_call_failed")}
-    return json.loads(res["text"])
+    try:
+        return json.loads(res["text"])
+    except Exception as exc:
+        return {"ok": False, "card_id": card_id, "error": f"bad_json:{exc}"}

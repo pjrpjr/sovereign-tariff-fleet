@@ -95,6 +95,7 @@ def run_live_tariff_xray(
     resolved_hts: str | None = schedule.hts8 if schedule is not None else None
 
     # Stage 1: Real lot optimization when CBP 7501 lots supplied; else real Z3 USITC statutory frontier (None USD)
+    partial_lots_supplied = bool(import_lots) != bool(export_lots)
     if import_lots and export_lots:
         stage1_res = prove_drawback_match_and_optimize(import_lots, export_lots)
     elif schedule is not None:
@@ -108,6 +109,11 @@ def run_live_tariff_xray(
             "clearing_fee_usd": None,
             "client_net_recovery_usd": None,
         }
+    if partial_lots_supplied:
+        stage1_res["partial_drawback_lots_warning"] = (
+            "Both import_lots and export_lots are required for 19 U.S.C. 1313(j)(2) lot matching; "
+            "fell back to USITC statutory frontier."
+        )
 
     # Stage 2: Real Z3 BOM inversion when OriginSplitScenario supplied; else real Z3 USITC rate frontier (None USD)
     if origin_scenario is not None:
@@ -159,7 +165,7 @@ def run_live_tariff_xray(
         origin_inversion_result=stage2_res if origin_scenario is not None else None,
         annual_imported_cogs_usd=annual_imported_cogs_usd,
         current_effective_tariff_pct=(
-            (schedule.general_mfn_rate or Fraction(0)) + schedule.max_observed_ch99_add_rate
+            (schedule.general_mfn_rate or Fraction(0)) + schedule.effective_cn_ch99_rate
             if schedule is not None
             else None
         ),
@@ -275,7 +281,7 @@ def write_prospect_dossier_md(packet: dict[str, Any], out_path: Path) -> Path:
         f"- **Bazaar Z3 Tariff Inverter (`$0.25` x402 Base USDC)**: {BAZAAR_Z3_INVERTER_URL}",
         f"- **Bazaar RFI TAA Arbitrage (`$0.50` x402 Base USDC)**: {BAZAAR_RFI_ARBITRAGE_URL}",
         f"- **Enterprise Corridor Turnkey Checkout (Creem)**: {CLEARING_OFFERS['corridor_enterprise_retainer']['creem_checkout_url']}",
-        "- **Physical/License Hard Gates**: `G-38` (Licensed US Customs Broker 19 CFR 111 + Custom Resend DNS) · `G-39` (SAM.gov UEI/CAGE + TAA Mfg Teaming)",
+        "- **Physical/License Hard Gates**: `G-38` (Licensed US Customs Broker 19 CFR 111 + Custom Resend DNS) · `G-39` (SAM.gov UEI/CAGE + TAA Mfg Teaming) · `G-42` (Client CBP 7501 Lots, Factory BOMs & US CIT Counsel)",
     ])
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text("\n".join(lines) + "\n", encoding="utf-8")

@@ -32,8 +32,10 @@ from .models import (
     GovConOpportunity,
     OriginSplitScenario,
     USITCRateSchedule,
+    compute_ch99_rate_for_hub,
     format_hts,
     normalize_hts,
+    originating_territory_for_hub,
 )
 
 # Declarative Federal Register agency slug -> statutory trade authority anchor (no substring score adders)
@@ -86,7 +88,17 @@ def _bool_fact(sym: Any, truth: bool) -> Any:
 
 
 def _parse_iso_date(raw: str) -> date:
-    return date.fromisoformat(raw.strip()[:10])
+    return date.fromisoformat(str(raw or "").strip()[:10])
+
+
+def _five_year_statutory_window_days(import_dt: date) -> int:
+    """Exact 5-calendar-year statutory window in days under 19 U.S.C. 1313(j)(2)(B) (handles 1 vs 2 leap days)."""
+    try:
+        anniv = import_dt.replace(year=import_dt.year + 5)
+    except ValueError:
+        # Feb 29 leap-day import -> Feb 28 five years later
+        anniv = import_dt.replace(year=import_dt.year + 5, day=28)
+    return (anniv - import_dt).days
 
 
 def _days_from_today(iso_date_str: str | None) -> int | None:
@@ -133,12 +145,33 @@ def verify_drawback_pair(imp: DrawbackImportLot, exp: DrawbackExportLot) -> dict
     """Verify & optimize a single (import, export) pair against 19 U.S.C. 1313(j)(2) using symbolic Z3 variables."""
     imp_hts8 = imp.hts8
     exp_hts8 = exp.hts8
-    days_delta = (_parse_iso_date(exp.export_date) - _parse_iso_date(imp.import_date)).days
-    imp_eligible_per_unit = (
-        imp.eligible_duty_paid_usd / imp.qty_units if imp.qty_units > 0 else Fraction(0)
+    date_valid = True
+    days_delta = -1
+    max_window_days = 1826
+    try:
+        imp_dt = _parse_iso_date(imp.import_date)
+        exp_dt = _parse_iso_date(exp.export_date)
+        days_delta = (exp_dt - imp_dt).days
+        max_window_days = _five_year_statutory_window_days(imp_dt)
+    except ValueError:
+        date_valid = False
+
+    negative_duty_input = any(
+        d < 0
+        for d in (
+            imp.mfn_duty_paid_usd,
+            imp.sec301_duty_paid_usd,
+            imp.mpf_hmt_paid_usd,
+            imp.ad_cvd_paid_usd,
+            imp.sec232_paid_usd,
+            exp.hypothetical_import_duty_per_unit_usd,
+        )
     )
-    exp_hyp_per_unit = exp.hypothetical_import_duty_per_unit_usd
-    excluded_non_drawback = imp.ad_cvd_paid_usd + imp.sec232_paid_usd
+    imp_eligible_per_unit = (
+        imp.eligible_duty_paid_usd / imp.qty_units if (imp.qty_units > 0 and not negative_duty_input) else Fraction(0)
+    )
+    exp_hyp_per_unit = Fraction(0) if negative_duty_input else exp.hypothetical_import_duty_per_unit_usd
+    excluded_non_drawback = max(Fraction(0), imp.ad_cvd_paid_usd) + max(Fraction(0), imp.sec232_paid_usd)
 
     citations: list[str] = [
         "19 U.S.C. § 1313(j)(2) (TFTEA Substitution Unused Merchandise Drawback)",
@@ -158,8 +191,11 @@ def verify_drawback_pair(imp: DrawbackImportLot, exp: DrawbackExportLot) -> dict
         matched_qty = z3.Int("matched_qty")
         per_unit_cap = z3.Real("per_unit_cap")
         days_var = z3.Int("days_import_to_export")
+        date_valid_var = z3.Bool("date_valid")
         hts_imp_var = z3.Int("hts8_import")
         hts_exp_var = z3.Int("hts8_export")
+        hts_imp_len = z3.Int("hts8_import_len")
+        hts_exp_len = z3.Int("hts8_export_len")
         unused_var = z3.Bool("unused_in_us")
         same_party_fact = z3.Bool("same_party_fact")
         transfer_fact = z3.Bool("transfer_chain_fact")
@@ -172,8 +208,11 @@ def verify_drawback_pair(imp: DrawbackImportLot, exp: DrawbackExportLot) -> dict
 
         facts = [
             days_var == int(days_delta),
+            _bool_fact(date_valid_var, date_valid),
             hts_imp_var == imp_hts_int,
             hts_exp_var == exp_hts_int,
+            hts_imp_len == len(imp_hts8),
+            hts_exp_len == len(exp_hts8),
             _bool_fact(unused_var, bool(exp.unused_in_us)),
             _bool_fact(same_party_fact, bool(exp.same_party_as_importer)),
             _bool_fact(transfer_fact, bool(exp.documented_possession_transfer_chain)),
@@ -181,9 +220,16 @@ def verify_drawback_pair(imp: DrawbackImportLot, exp: DrawbackExportLot) -> dict
             z3.Implies(claim_via_same_party, same_party_fact),
             z3.Implies(claim_via_transfer_waiver, z3.And(transfer_fact, waiver_fact)),
         ]
+        # Chapters 01-99 span 01000000 (1_000_000) through 99999999; check explicit 8-digit length too!
         rules = [
-            (z3.And(hts_imp_var >= 10_000_000, hts_imp_var == hts_exp_var), "19_CFR_190_2_HTS8_MISMATCH"),
-            (z3.And(days_var >= 0, days_var <= 1826), "19_CFR_190_32A_5YR_WINDOW_BAR"),
+            (
+                z3.And(hts_imp_len == 8, hts_exp_len == 8, hts_imp_var >= 1_000_000, hts_imp_var == hts_exp_var),
+                "19_CFR_190_2_HTS8_MISMATCH",
+            ),
+            (
+                z3.And(date_valid_var, days_var >= 0, days_var <= int(max_window_days)),
+                "19_CFR_190_32A_5YR_WINDOW_BAR" if date_valid else "19_CFR_190_32A_INVALID_DATE",
+            ),
             (unused_var, "19_CFR_190_32E_USED_IN_US_BAR"),
             (z3.Or(claim_via_same_party, claim_via_transfer_waiver), "19_CFR_190_33B_NO_POSSESSION_OR_WAIVER"),
             (
@@ -225,9 +271,12 @@ def verify_drawback_pair(imp: DrawbackImportLot, exp: DrawbackExportLot) -> dict
         has_transfer_authority = exp.same_party_as_importer or (
             exp.documented_possession_transfer_chain and exp.waiver_19cfr_190_82_signed
         )
-        if not (len(imp_hts8) == 8 and imp_hts8 == exp_hts8):
+        imp_hts_valid = len(imp_hts8) == 8 and imp_hts8.isdigit() and int(imp_hts8) >= 1_000_000
+        if not (imp_hts_valid and imp_hts8 == exp_hts8):
             violations.append("19_CFR_190_2_HTS8_MISMATCH")
-        if not (0 <= days_delta <= 1826):
+        if not date_valid:
+            violations.append("19_CFR_190_32A_INVALID_DATE")
+        elif not (0 <= days_delta <= max_window_days):
             violations.append("19_CFR_190_32A_5YR_WINDOW_BAR")
         if not exp.unused_in_us:
             violations.append("19_CFR_190_32E_USED_IN_US_BAR")
@@ -269,16 +318,109 @@ def verify_drawback_pair(imp: DrawbackImportLot, exp: DrawbackExportLot) -> dict
         "exporter_name": exp.exporter_name,
         "hts8": imp_hts8,
         "days_import_to_export": days_delta,
+        "statutory_window_days": max_window_days,
         "claimant_basis": claimant_basis,
-        "imp_eligible_per_unit_usd": str(imp_eligible_per_unit.limit_denominator(10000)),
-        "exp_hyp_per_unit_usd": str(exp_hyp_per_unit.limit_denominator(10000)),
-        "max_refund_per_unit_usd": str(refund_per_unit.limit_denominator(10000)),
+        "imp_eligible_per_unit_usd": str(imp_eligible_per_unit),
+        "exp_hyp_per_unit_usd": str(exp_hyp_per_unit),
+        "max_refund_per_unit_usd": str(refund_per_unit),
         "max_matchable_units": matched_units,
         "max_refund_usd": float(round(total_refund, 2)),
         "excluded_non_drawback_usd": float(round(excluded_non_drawback, 2)),
         "citations": citations,
         "solver_backend": "z3_smt_optimize" if HAS_Z3 else "exact_fraction",
     }
+
+
+def _exact_bipartite_max_weight_flow(
+    n_imp: int,
+    n_exp: int,
+    imp_caps: Sequence[int],
+    exp_caps: Sequence[int],
+    edges: Sequence[tuple[int, int, int, Fraction]],
+) -> dict[tuple[int, int], int]:
+    """Exact polynomial-time maximum-weight bipartite b-matching via Min-Cost Max-Flow (SPFA)."""
+    if not edges:
+        return {}
+    common_den = math.lcm(*(rpu.denominator for _, _, _, rpu in edges))
+    src = 0
+    sink = 1 + n_imp + n_exp
+    n_nodes = sink + 1
+    # Adjacency list entries: [to, cap, cost, rev_idx, tag_pair_or_None]
+    adj: list[list[list[Any]]] = [[] for _ in range(n_nodes)]
+
+    def _add_edge(u: int, v: int, cap: int, cost: int, pair: tuple[int, int] | None = None) -> None:
+        if cap <= 0:
+            return
+        fwd = [v, cap, cost, len(adj[v]), pair]
+        rev = [u, 0, -cost, len(adj[u]), None]
+        adj[u].append(fwd)
+        adj[v].append(rev)
+
+    for i in range(n_imp):
+        _add_edge(src, 1 + i, max(0, int(imp_caps[i])), 0)
+    for j in range(n_exp):
+        _add_edge(1 + n_imp + j, sink, max(0, int(exp_caps[j])), 0)
+    edge_refs: list[tuple[tuple[int, int], int, list[Any]]] = []
+    for i, j, cap, rpu in edges:
+        w = int(rpu * common_den)
+        if cap > 0 and w > 0:
+            u = 1 + i
+            v = 1 + n_imp + j
+            _add_edge(u, v, cap, -w, (i, j))
+            edge_refs.append(((i, j), cap, adj[u][-1]))
+
+    inf = 10**30
+    while True:
+        dist = [inf] * n_nodes
+        in_q = [False] * n_nodes
+        parent_v = [-1] * n_nodes
+        parent_e = [-1] * n_nodes
+        dist[src] = 0
+        queue = [src]
+        in_q[src] = True
+        head = 0
+        while head < len(queue):
+            u = queue[head]
+            head += 1
+            in_q[u] = False
+            du = dist[u]
+            for ei, e in enumerate(adj[u]):
+                if e[1] > 0:
+                    nd = du + e[2]
+                    v = e[0]
+                    if nd < dist[v]:
+                        dist[v] = nd
+                        parent_v[v] = u
+                        parent_e[v] = ei
+                        if not in_q[v]:
+                            queue.append(v)
+                            in_q[v] = True
+        if dist[sink] >= 0:
+            break
+        push = inf
+        cur = sink
+        while cur != src:
+            pv = parent_v[cur]
+            pe = parent_e[cur]
+            cap_e = adj[pv][pe][1]
+            if cap_e < push:
+                push = cap_e
+            cur = pv
+        cur = sink
+        while cur != src:
+            pv = parent_v[cur]
+            pe = parent_e[cur]
+            e = adj[pv][pe]
+            e[1] -= push
+            adj[cur][e[3]][1] += push
+            cur = pv
+
+    flow_by_pair: dict[tuple[int, int], int] = {}
+    for pair, orig_cap, fwd_edge in edge_refs:
+        used = orig_cap - fwd_edge[1]
+        if used > 0:
+            flow_by_pair[pair] = used
+    return flow_by_pair
 
 
 def prove_drawback_match_and_optimize(
@@ -288,51 +430,52 @@ def prove_drawback_match_and_optimize(
     contingency_fee_bps: int = 2500,
 ) -> dict[str, Any]:
     """Verify all candidate (import, export) drawback edges via Z3 & solve global optimal capacity allocation."""
-    eligible_edges: list[dict[str, Any]] = []
+    eligible_indexed: list[tuple[int, int, dict[str, Any]]] = []
     rejected_edges: list[dict[str, Any]] = []
 
-    for imp in imports:
-        for exp in exports:
+    for imp_idx, imp in enumerate(imports):
+        for exp_idx, exp in enumerate(exports):
             res = verify_drawback_pair(imp, exp)
             if res["eligible"]:
-                eligible_edges.append(res)
+                eligible_indexed.append((imp_idx, exp_idx, res))
             else:
                 rejected_edges.append(res)
 
-    rem_imp = {imp.lot_id: imp.qty_units for imp in imports}
-    rem_exp = {exp.lot_id: exp.qty_units for exp in exports}
+    imp_caps = [max(0, int(imp.qty_units)) for imp in imports]
+    exp_caps = [max(0, int(exp.qty_units)) for exp in exports]
     allocations: list[dict[str, Any]] = []
     total_refund = Fraction(0)
 
-    if HAS_Z3 and 0 < len(eligible_edges) <= 64:
+    use_z3_opt = HAS_Z3 and 0 < len(eligible_indexed) <= 256
+    if use_z3_opt:
         opt = z3.Optimize()
-        vars_u = []
-        for idx, edge in enumerate(eligible_edges):
+        vars_u: list[tuple[Any, int, int, dict[str, Any]]] = []
+        for idx, (imp_idx, exp_idx, edge) in enumerate(eligible_indexed):
             u = z3.Int(f"u_{idx}")
-            max_cap = min(rem_imp[edge["import_lot_id"]], rem_exp[edge["export_lot_id"]])
+            max_cap = min(imp_caps[imp_idx], exp_caps[exp_idx])
             opt.add(u >= 0, u <= max_cap)
-            vars_u.append((u, edge))
-        for imp_id, cap in rem_imp.items():
-            terms = [u for u, e in vars_u if e["import_lot_id"] == imp_id]
+            vars_u.append((u, imp_idx, exp_idx, edge))
+        for imp_idx, cap in enumerate(imp_caps):
+            terms = [u for u, ii, _, _ in vars_u if ii == imp_idx]
             if terms:
                 opt.add(z3.Sum(terms) <= cap)
-        for exp_id, cap in rem_exp.items():
-            terms = [u for u, e in vars_u if e["export_lot_id"] == exp_id]
+        for exp_idx, cap in enumerate(exp_caps):
+            terms = [u for u, _, ei, _ in vars_u if ei == exp_idx]
             if terms:
                 opt.add(z3.Sum(terms) <= cap)
         # Convert exact rational per-unit refunds to exact integer weights via LCM for fast pure-LIA Z3 Optimize
-        rpus = [Fraction(e["max_refund_per_unit_usd"]) for _, e in vars_u]
+        rpus = [Fraction(e["max_refund_per_unit_usd"]) for _, _, _, e in vars_u]
         common_den = math.lcm(*(r.denominator for r in rpus)) if rpus else 1
         total_scaled_sym = z3.Int("total_refund_scaled")
         obj_terms = [
             u * int(rpu * common_den)
-            for (u, _), rpu in zip(vars_u, rpus)
+            for (u, _, _, _), rpu in zip(vars_u, rpus)
         ]
         opt.add(total_scaled_sym == z3.Sum(obj_terms))
         opt.maximize(total_scaled_sym)
         if opt.check() == z3.sat:
             m = opt.model()
-            for u, e in vars_u:
+            for u, _, _, e in vars_u:
                 qty = m.eval(u, model_completion=True).as_long()
                 if qty > 0:
                     rpu = Fraction(e["max_refund_per_unit_usd"])
@@ -349,29 +492,29 @@ def prove_drawback_match_and_optimize(
                         "matched_refund_usd": float(round(amt, 2)),
                         "claimant_basis": e["claimant_basis"],
                     })
-    else:
-        for e in sorted(eligible_edges, key=lambda x: Fraction(x["max_refund_per_unit_usd"]), reverse=True):
-            i_id = e["import_lot_id"]
-            e_id = e["export_lot_id"]
-            take = min(rem_imp[i_id], rem_exp[e_id])
-            if take <= 0:
-                continue
-            rem_imp[i_id] -= take
-            rem_exp[e_id] -= take
-            rpu = Fraction(e["max_refund_per_unit_usd"])
-            amt = rpu * take
-            total_refund += amt
-            allocations.append({
-                "import_lot_id": i_id,
-                "export_lot_id": e_id,
-                "importer_name": e["importer_name"],
-                "exporter_name": e["exporter_name"],
-                "hts8": e["hts8"],
-                "matched_units": take,
-                "refund_per_unit_usd": float(round(rpu, 4)),
-                "matched_refund_usd": float(round(amt, 2)),
-                "claimant_basis": e["claimant_basis"],
-            })
+    elif eligible_indexed:
+        flow_edges = [
+            (imp_idx, exp_idx, min(imp_caps[imp_idx], exp_caps[exp_idx]), Fraction(e["max_refund_per_unit_usd"]))
+            for imp_idx, exp_idx, e in eligible_indexed
+        ]
+        flow_map = _exact_bipartite_max_weight_flow(len(imports), len(exports), imp_caps, exp_caps, flow_edges)
+        for imp_idx, exp_idx, e in eligible_indexed:
+            qty = flow_map.get((imp_idx, exp_idx), 0)
+            if qty > 0:
+                rpu = Fraction(e["max_refund_per_unit_usd"])
+                amt = rpu * qty
+                total_refund += amt
+                allocations.append({
+                    "import_lot_id": e["import_lot_id"],
+                    "export_lot_id": e["export_lot_id"],
+                    "importer_name": e["importer_name"],
+                    "exporter_name": e["exporter_name"],
+                    "hts8": e["hts8"],
+                    "matched_units": qty,
+                    "refund_per_unit_usd": float(round(rpu, 4)),
+                    "matched_refund_usd": float(round(amt, 2)),
+                    "claimant_basis": e["claimant_basis"],
+                })
 
     fee_frac = Fraction(contingency_fee_bps, 10000)
     clearing_fee = total_refund * fee_frac
@@ -380,10 +523,10 @@ def prove_drawback_match_and_optimize(
         "ok": True,
         "mode": "lot_verified_drawback_optimization",
         "engine": "Stage1_DrawbackSubstitutionExchange",
-        "solver_backend": "z3_optimize" if (HAS_Z3 and 0 < len(eligible_edges) <= 64) else "exact_fraction",
+        "solver_backend": "z3_optimize" if use_z3_opt else "exact_min_cost_flow",
         "import_lots_count": len(imports),
         "export_lots_count": len(exports),
-        "eligible_pairs_count": len(eligible_edges),
+        "eligible_pairs_count": len(eligible_indexed),
         "rejected_pairs_count": len(rejected_edges),
         "optimal_allocations": allocations,
         "total_recoverable_refund_usd": float(round(total_refund, 2)),
@@ -403,13 +546,21 @@ def prove_drawback_match_and_optimize(
 
 
 def solve_hts_drawback_statutory_frontier(schedule: USITCRateSchedule) -> dict[str, Any]:
-    """Real Z3 statutory drawback frontier on a live USITC HTS schedule (ZERO fabricated client lots)."""
+    """Real Z3 statutory drawback frontier on a live USITC HTS schedule (ZERO fabricated client lots; excludes Sec.232/JP-only)."""
     mfn = schedule.general_mfn_rate if schedule.general_mfn_rate is not None else Fraction(0)
-    ch99_add = schedule.max_observed_ch99_add_rate
+    ch99_cn = schedule.effective_cn_ch99_rate
+    ch99_drawback = schedule.effective_drawback_ch99_rate
+    excluded_ch99 = [
+        f"{c.get('htsno')}:{c.get('program_class')}"
+        for c in schedule.ch99_surcharges
+        if isinstance(c, dict)
+        and c.get("is_surcharge", False)
+        and not c.get("drawback_eligible", False)
+    ]
 
     if HAS_Z3:
         mfn_sym = z3.Real("mfn_rate")
-        ch99_sym = z3.Real("observed_ch99_add_rate")
+        ch99_elig_sym = z3.Real("drawback_eligible_ch99_rate")
         mfn_rec_sym = z3.Real("mfn_99pct_recovery_rate")
         combined_rec_sym = z3.Real("combined_99pct_recovery_rate")
         has_nonzero_pool = z3.Bool("has_nonzero_mfn_or_ch99_pool")
@@ -417,10 +568,10 @@ def solve_hts_drawback_statutory_frontier(schedule: USITCRateSchedule) -> dict[s
         opt = z3.Optimize()
         opt.add(
             mfn_sym == _q(mfn),
-            ch99_sym == _q(ch99_add),
+            ch99_elig_sym == _q(ch99_drawback),
             mfn_rec_sym == _q(Fraction(99, 100)) * mfn_sym,
-            combined_rec_sym == _q(Fraction(99, 100)) * (mfn_sym + ch99_sym),
-            has_nonzero_pool == ((mfn_sym + ch99_sym) > 0),
+            combined_rec_sym == _q(Fraction(99, 100)) * (mfn_sym + ch99_elig_sym),
+            has_nonzero_pool == ((mfn_sym + ch99_elig_sym) > 0),
         )
         opt.maximize(combined_rec_sym)
         if opt.check() == z3.sat:
@@ -434,8 +585,8 @@ def solve_hts_drawback_statutory_frontier(schedule: USITCRateSchedule) -> dict[s
             nonzero_pool = False
     else:
         mfn_rec = Fraction(99, 100) * mfn
-        comb_rec = Fraction(99, 100) * (mfn + ch99_add)
-        nonzero_pool = (mfn + ch99_add) > 0
+        comb_rec = Fraction(99, 100) * (mfn + ch99_drawback)
+        nonzero_pool = (mfn + ch99_drawback) > 0
 
     out = {
         "ok": True,
@@ -448,8 +599,11 @@ def solve_hts_drawback_statutory_frontier(schedule: USITCRateSchedule) -> dict[s
         "live_column2_rate_pct": (
             float(round(schedule.column2_other_rate * 100, 4)) if schedule.column2_other_rate is not None else None
         ),
-        "live_observed_ch99_max_add_pct": float(round(ch99_add * 100, 4)),
+        "live_observed_ch99_max_add_pct": float(round(ch99_cn * 100, 4)),
+        "live_drawback_eligible_ch99_pct": float(round(ch99_drawback * 100, 4)),
         "ch99_surcharges_count": len(schedule.ch99_surcharges),
+        "ch99_specific_duty_notes": list(schedule.ch99_specific_duty_notes),
+        "excluded_non_drawback_ch99_headings": excluded_ch99,
         "sec301_footnote_detected": schedule.sec301_footnote_detected,
         "statutory_mfn_drawback_recovery_bps_of_value": float(round(mfn_rec * 10000, 2)),
         "statutory_combined_drawback_recovery_bps_of_value": float(round(comb_rec * 10000, 2)),
@@ -461,7 +615,7 @@ def solve_hts_drawback_statutory_frontier(schedule: USITCRateSchedule) -> dict[s
         "hard_gate_required_for_filing": "G-38",
         "statutory_basis": [
             "19 U.S.C. § 1313(j)(2) (8-digit HTS substitution unused drawback; 99% statutory cap)",
-            "19 CFR § 190.3(a)-(b) (Ordinary/Sec.301/MPF/HMT eligible; AD/CVD & Sec.232 barred)",
+            "19 CFR § 190.3(a)-(b) (Ordinary/Sec.301/Sec.201/MPF/HMT eligible; AD/CVD & Sec.232 barred)",
             "19 CFR § 190.32 & § 190.33 (5-year window & documented possession/waiver chain)",
         ],
     }
@@ -470,10 +624,16 @@ def solve_hts_drawback_statutory_frontier(schedule: USITCRateSchedule) -> dict[s
 
 
 def evaluate_ftz_inverted_tariff(ftz: FTZScenario) -> dict[str, Any]:
-    """Evaluate 19 CFR 146.65 US FTZ Inverted Tariff via real Z3 NPF/PF election with strict Sec.301 PF guard."""
+    """Evaluate 19 CFR 146.65 US FTZ Inverted Tariff via real Z3 NPF/PF election (Sec.301/Sec.232/AD-CVD PF guarded)."""
+    if ftz.reexport_share < 0 or ftz.reexport_share > 1:
+        raise ValueError(f"reexport_share must be within [0, 1], got {ftz.reexport_share}")
+    if ftz.annual_units < 0:
+        raise ValueError(f"annual_units must be >= 0, got {ftz.annual_units}")
+
     comp_total_cost = sum(c.unit_cost_usd for c in ftz.components)
     has_sec301_component = any(c.sec301_rate > 0 for c in ftz.components)
     has_adcvd_component = any(c.ad_cvd_rate > 0 for c in ftz.components)
+    has_sec232_component = any(c.sec232_rate > 0 for c in ftz.components)
 
     direct_comp_duty_per_unit = sum(
         c.unit_cost_usd * (c.base_mfn_rate + c.sec301_rate + c.ad_cvd_rate + c.sec232_rate)
@@ -489,7 +649,12 @@ def evaluate_ftz_inverted_tariff(ftz: FTZScenario) -> dict[str, Any]:
         comp_duty_terms: list[Any] = []
         for idx, c in enumerate(ftz.components):
             use_npf = z3.Bool(f"ftz_npf_{idx}")
-            pf_mandatory = (c.sec301_rate > 0) or (c.ad_cvd_rate > 0) or (not ftz.elects_non_privileged_foreign)
+            pf_mandatory = (
+                (c.sec301_rate > 0)
+                or (c.ad_cvd_rate > 0)
+                or (c.sec232_rate > 0)
+                or (not ftz.elects_non_privileged_foreign)
+            )
             if pf_mandatory:
                 opt.add(z3.Not(use_npf))
             mfn_rate_expr = z3.If(use_npf, _q(ftz.finished_mfn_rate), _q(c.base_mfn_rate))
@@ -507,19 +672,31 @@ def evaluate_ftz_inverted_tariff(ftz: FTZScenario) -> dict[str, Any]:
                 component_elections.append({
                     "part_id": c.part_id,
                     "elected_status": "NPF" if elected_npf else "PF",
-                    "pf_mandatory_sec301_or_adcvd": bool(c.sec301_rate > 0 or c.ad_cvd_rate > 0),
+                    "pf_mandatory_statutory_surcharge": bool(
+                        c.sec301_rate > 0 or c.ad_cvd_rate > 0 or c.sec232_rate > 0
+                    ),
                 })
         else:
             ftz_duty_per_unit = direct_comp_duty_per_unit
     else:
-        npf_mfn_portion = sum(
-            c.unit_cost_usd * (
-                min(ftz.finished_mfn_rate, c.base_mfn_rate)
-                if (ftz.elects_non_privileged_foreign and c.sec301_rate == 0 and c.ad_cvd_rate == 0)
-                else c.base_mfn_rate
+        npf_mfn_portion = Fraction(0)
+        for c in ftz.components:
+            pf_mandatory = (
+                (c.sec301_rate > 0)
+                or (c.ad_cvd_rate > 0)
+                or (c.sec232_rate > 0)
+                or (not ftz.elects_non_privileged_foreign)
             )
-            for c in ftz.components
-        )
+            elected_npf = (not pf_mandatory) and (ftz.finished_mfn_rate < c.base_mfn_rate)
+            mfn_used = ftz.finished_mfn_rate if elected_npf else c.base_mfn_rate
+            npf_mfn_portion += c.unit_cost_usd * mfn_used
+            component_elections.append({
+                "part_id": c.part_id,
+                "elected_status": "NPF" if elected_npf else "PF",
+                "pf_mandatory_statutory_surcharge": bool(
+                    c.sec301_rate > 0 or c.ad_cvd_rate > 0 or c.sec232_rate > 0
+                ),
+            })
         pf_locked_surcharges = sum(
             c.unit_cost_usd * (c.sec301_rate + c.ad_cvd_rate + c.sec232_rate)
             for c in ftz.components
@@ -536,6 +713,11 @@ def evaluate_ftz_inverted_tariff(ftz: FTZScenario) -> dict[str, Any]:
             "19_CFR_146_65_SEC301_PRIVILEGED_FOREIGN_MANDATE: Section 301 CN components require PF status inside "
             "US FTZ for domestic consumption; relief applies to MFN inversion & re-export share only."
         )
+    if has_sec232_component:
+        warnings.append(
+            "19_CFR_146_41_SEC232_PRIVILEGED_FOREIGN_MANDATE: Section 232 components require PF status inside "
+            "US FTZ for domestic consumption (Proclamations 9704/9705/10895/10896)."
+        )
     if has_adcvd_component:
         warnings.append("19_CFR_146_ADCVD_PF_MANDATE: AD/CVD components require PF status.")
 
@@ -546,6 +728,7 @@ def evaluate_ftz_inverted_tariff(ftz: FTZScenario) -> dict[str, Any]:
         "component_cost_usd": float(round(comp_total_cost, 2)),
         "direct_duty_per_unit_usd": float(round(direct_comp_duty_per_unit, 2)),
         "ftz_effective_duty_per_unit_usd": float(round(ftz_duty_per_unit, 2)),
+        "ftz_effective_duty_per_unit_exact": str(ftz_duty_per_unit),
         "savings_per_unit_usd": float(round(savings_per_unit, 2)),
         "reexport_zero_duty_share": float(ftz.reexport_share),
         "gross_annual_savings_usd": float(round(gross_annual_savings, 2)),
@@ -553,7 +736,7 @@ def evaluate_ftz_inverted_tariff(ftz: FTZScenario) -> dict[str, Any]:
         "ftz_viable": net_annual_savings > 0,
         "component_elections": component_elections,
         "compliance_warnings": warnings,
-        "citations": ["19 U.S.C. § 81a-81u", "19 CFR § 146.65(a)-(b)"],
+        "citations": ["19 U.S.C. § 81a-81u", "19 CFR § 146.41 & § 146.65(a)-(b)"],
     }
 
 
@@ -586,60 +769,78 @@ def invert_tariff_tree(
     """V5-040 × S2-21 Joint Z3 SMT/Optimize Origin-Split, Coupled RVC × WTO Art. 8(1)(c) & FTZ Solver."""
     comp_sum = sum(c.unit_cost_usd for c in scenario.components)
     non_taa_parts = [c for c in scenario.components if c.origin_iso2.upper() in NON_TAA_RISK_ISO2]
-    non_originating_cost = sum(c.unit_cost_usd for c in non_taa_parts)
     total_hardware_cost = comp_sum + scenario.local_assembly_value_add_usd
 
+    retail_price = scenario.total_retail_or_b2b_price_usd
+    ai_val = scenario.post_import_intelligence_value_usd
     baseline_rate = scenario.finished_mfn_rate + scenario.finished_sec301_rate_if_cn
-    baseline_duty = scenario.total_retail_or_b2b_price_usd * baseline_rate
+    baseline_duty = max(Fraction(0), retail_price) * baseline_rate
 
     min_arm_length_hw_floor = total_hardware_cost * Fraction(105, 100)
+    clamped_ai = max(Fraction(0), ai_val)
     raw_decoupled_floor = max(
         min_arm_length_hw_floor,
-        scenario.total_retail_or_b2b_price_usd - scenario.post_import_intelligence_value_usd,
+        retail_price - clamped_ai,
     )
     all_shift = all(c.undergoes_tariff_shift for c in scenario.components)
+    substance_ok = (scenario.local_substance_kwh_monthly >= 2000) and (scenario.local_substance_ftes >= 3)
 
     # Step 1: Real symbolic Z3 verification of WTO Customs Valuation Agreement Art. 8(1)(c)
     decoupling_violations: list[str] = []
-    software_decoupling_legal = False
-    if HAS_Z3:
-        standalone_sym = z3.Bool("hardware_standalone_base_utility")
-        ai_opt_sym = z3.Bool("post_import_ai_optional")
-        not_cond_sym = z3.Bool("software_not_condition_of_sale")
-        hw_val_sym = z3.Real("wto_art8_hardware_customs_val")
+    if retail_price <= 0:
+        decoupling_violations.append("INVALID_NON_POSITIVE_RETAIL_PRICE")
+    if ai_val < 0:
+        decoupling_violations.append("INVALID_NEGATIVE_POST_IMPORT_VALUE")
 
-        wto_facts = [
-            _bool_fact(standalone_sym, bool(scenario.hardware_standalone_base_utility)),
-            _bool_fact(ai_opt_sym, bool(scenario.post_import_ai_optional)),
-            _bool_fact(not_cond_sym, bool(scenario.software_not_condition_of_sale)),
-            hw_val_sym <= _q(scenario.total_retail_or_b2b_price_usd),
-            hw_val_sym >= _q(scenario.total_retail_or_b2b_price_usd - scenario.post_import_intelligence_value_usd),
-        ]
-        wto_rules = [
-            (standalone_sym, "WTO_ART8_1C_NO_STANDALONE_UTILITY"),
-            (ai_opt_sym, "WTO_ART8_1C_MANDATORY_AI_SUBSCRIPTION"),
-            (not_cond_sym, "WTO_ART8_1C_CONDITION_OF_SALE_CLAWBACK"),
-            (hw_val_sym >= _q(min_arm_length_hw_floor), "CUSTOMS_VALUATION_UNDERVALUE_SHAM"),
-        ]
-        decoupling_violations = _z3_extract_violated_rules(wto_facts, wto_rules)
-        software_decoupling_legal = len(decoupling_violations) == 0
-    else:
-        if not scenario.hardware_standalone_base_utility:
-            decoupling_violations.append("WTO_ART8_1C_NO_STANDALONE_UTILITY")
-        if not scenario.post_import_ai_optional:
-            decoupling_violations.append("WTO_ART8_1C_MANDATORY_AI_SUBSCRIPTION")
-        if not scenario.software_not_condition_of_sale:
-            decoupling_violations.append("WTO_ART8_1C_CONDITION_OF_SALE_CLAWBACK")
-        if scenario.total_retail_or_b2b_price_usd < min_arm_length_hw_floor:
-            decoupling_violations.append("CUSTOMS_VALUATION_UNDERVALUE_SHAM")
-        software_decoupling_legal = len(decoupling_violations) == 0
+    if retail_price > 0:
+        if HAS_Z3:
+            standalone_sym = z3.Bool("hardware_standalone_base_utility")
+            ai_opt_sym = z3.Bool("post_import_ai_optional")
+            not_cond_sym = z3.Bool("software_not_condition_of_sale")
+            hw_val_sym = z3.Real("wto_art8_hardware_customs_val")
 
-    min_lawful_cv = min(scenario.total_retail_or_b2b_price_usd, raw_decoupled_floor) if software_decoupling_legal else scenario.total_retail_or_b2b_price_usd
+            wto_facts = [
+                _bool_fact(standalone_sym, bool(scenario.hardware_standalone_base_utility)),
+                _bool_fact(ai_opt_sym, bool(scenario.post_import_ai_optional)),
+                _bool_fact(not_cond_sym, bool(scenario.software_not_condition_of_sale)),
+                hw_val_sym <= _q(retail_price),
+                hw_val_sym >= _q(max(Fraction(0), retail_price - clamped_ai)),
+            ]
+            wto_rules = [
+                (standalone_sym, "WTO_ART8_1C_NO_STANDALONE_UTILITY"),
+                (ai_opt_sym, "WTO_ART8_1C_MANDATORY_AI_SUBSCRIPTION"),
+                (not_cond_sym, "WTO_ART8_1C_CONDITION_OF_SALE_CLAWBACK"),
+                (hw_val_sym >= _q(min_arm_length_hw_floor), "CUSTOMS_VALUATION_UNDERVALUE_SHAM"),
+            ]
+            decoupling_violations.extend(_z3_extract_violated_rules(wto_facts, wto_rules))
+        else:
+            if not scenario.hardware_standalone_base_utility:
+                decoupling_violations.append("WTO_ART8_1C_NO_STANDALONE_UTILITY")
+            if not scenario.post_import_ai_optional:
+                decoupling_violations.append("WTO_ART8_1C_MANDATORY_AI_SUBSCRIPTION")
+            if not scenario.software_not_condition_of_sale:
+                decoupling_violations.append("WTO_ART8_1C_CONDITION_OF_SALE_CLAWBACK")
+            if retail_price < min_arm_length_hw_floor:
+                decoupling_violations.append("CUSTOMS_VALUATION_UNDERVALUE_SHAM")
 
-    # Step 2: Per-hub joint Z3 optimization coupling customs valuation (WTO Art. 8) with RVC & substance guards
+    software_decoupling_legal = len(decoupling_violations) == 0
+    min_lawful_cv = (
+        min(retail_price, raw_decoupled_floor)
+        if software_decoupling_legal
+        else max(Fraction(0), retail_price)
+    )
+
+    # Step 2: Per-hub joint Z3 optimization coupling customs valuation (WTO Art. 8) with per-FTA RVC & substance guards
     evaluated_routes: list[dict[str, Any]] = []
     for hub in scenario.candidate_assembly_hubs:
-        h = hub.upper()
+        h = hub.strip().upper()
+        if not h:
+            continue
+        orig_territory = originating_territory_for_hub(h, scenario.destination_iso2)
+        non_originating_cost = sum(
+            c.unit_cost_usd for c in scenario.components if c.origin_iso2.strip().upper() not in orig_territory
+        )
+
         if h == "US_FTZ":
             ftz_res = evaluate_ftz_inverted_tariff(
                 FTZScenario(
@@ -649,39 +850,47 @@ def invert_tariff_tree(
                     components=scenario.components,
                 )
             )
-            ftz_duty_frac = Fraction(str(ftz_res["ftz_effective_duty_per_unit_usd"]))
+            ftz_duty_frac = Fraction(ftz_res["ftz_effective_duty_per_unit_exact"])
+            # 48 CFR 25.400: FTZ admission alone does NOT confer US origin/TAA status without substantial transformation
+            us_ftz_taa_ok = bool((all_shift and substance_ok) or len(non_taa_parts) == 0)
+            ftz_rvc = ((min_lawful_cv - non_originating_cost) / min_lawful_cv) if min_lawful_cv > 0 else Fraction(0)
+            ftz_warnings = list(ftz_res["compliance_warnings"])
+            if not us_ftz_taa_ok:
+                ftz_warnings.append(
+                    "FAR_25_4_FTZ_NO_SUBSTANTIAL_TRANSFORMATION: US FTZ admission without substantial transformation "
+                    "does not convert non-TAA components into US-origin TAA-compliant end products."
+                )
             evaluated_routes.append({
                 "assembly_hub": "US_FTZ",
                 "program": "19 CFR 146.65 US FTZ",
-                "compliant": True,
-                "violations": [],
+                "compliant": retail_price > 0,
+                "violations": [] if retail_price > 0 else ["INVALID_NON_POSITIVE_RETAIL_PRICE"],
                 "customs_value_usd": float(round(min_lawful_cv, 2)),
                 "effective_rate_pct": (
                     float(round((ftz_duty_frac / min_lawful_cv) * 100, 2)) if min_lawful_cv > 0 else 0.0
                 ),
                 "effective_duty_usd": ftz_res["ftz_effective_duty_per_unit_usd"],
                 "duty_savings_usd": float(round(baseline_duty - ftz_duty_frac, 2)),
-                "taa_compliant": True,
-                "rvc_pct": 100.0,
-                "substance_verified": True,
-                "warnings": ftz_res["compliance_warnings"],
+                "taa_compliant": us_ftz_taa_ok,
+                "rvc_pct": float(round(max(Fraction(0), ftz_rvc) * 100, 2)),
+                "substance_verified": substance_ok,
+                "warnings": ftz_warnings,
             })
             continue
 
         hub_violations: list[str] = []
         solved_cv = min_lawful_cv
-        substance_ok = (scenario.local_substance_kwh_monthly >= 2000) and (scenario.local_substance_ftes >= 3)
 
         if h == "CN":
             eff_rate = scenario.finished_mfn_rate + scenario.finished_sec301_rate_if_cn
             fta_name = "CN_ORIGIN_PENALTY_APPLIES"
-            if HAS_Z3:
+            if HAS_Z3 and retail_price > 0:
                 cv_cn = z3.Real("cv_CN")
                 duty_cn = z3.Real("duty_CN")
                 opt = z3.Optimize()
                 opt.add(
                     cv_cn >= _q(min_lawful_cv),
-                    cv_cn <= _q(scenario.total_retail_or_b2b_price_usd),
+                    cv_cn <= _q(retail_price),
                     duty_cn == cv_cn * _q(eff_rate),
                 )
                 opt.minimize(duty_cn)
@@ -692,8 +901,8 @@ def invert_tariff_tree(
             evaluated_routes.append({
                 "assembly_hub": "CN",
                 "program": fta_name,
-                "compliant": True,
-                "violations": [],
+                "compliant": retail_price > 0,
+                "violations": [] if retail_price > 0 else ["INVALID_NON_POSITIVE_RETAIL_PRICE"],
                 "customs_value_usd": float(round(solved_cv, 2)),
                 "effective_rate_pct": float(round(eff_rate * 100, 2)),
                 "effective_duty_usd": float(round(duty_usd, 2)),
@@ -704,9 +913,12 @@ def invert_tariff_tree(
             })
             continue
 
-        # Non-CN origin shift: Z3 jointly chooses customs_value within [min_lawful_cv, retail] to satisfy RVC!
+        # Non-CN origin shift: Z3 jointly chooses customs_value within [min_lawful_cv, retail] to satisfy hub-territory RVC!
         pref_rate, pref_prog = _resolve_hub_preferential_rate(h, scenario.finished_mfn_rate, usitc_special_fta_iso2)
-        if HAS_Z3:
+        rvc_tag = f"ROO_RVC_BELOW_{float(scenario.rvc_threshold_pct * 100):.1f}PCT"
+        if retail_price <= 0:
+            hub_violations.append("INVALID_NON_POSITIVE_RETAIL_PRICE")
+        elif HAS_Z3:
             cv_sym = z3.Real(f"cv_{h}")
             shift_sym = z3.Bool(f"shift_{h}")
             kwh_sym = z3.Int(f"kwh_{h}")
@@ -718,11 +930,10 @@ def invert_tariff_tree(
                 kwh_sym == int(scenario.local_substance_kwh_monthly),
                 ftes_sym == int(scenario.local_substance_ftes),
                 cv_sym >= _q(min_lawful_cv),
-                cv_sym <= _q(scenario.total_retail_or_b2b_price_usd),
+                cv_sym <= _q(retail_price),
                 cv_sym > 0,
                 duty_sym == cv_sym * _q(pref_rate),
             ]
-            rvc_tag = f"ROO_RVC_BELOW_{float(scenario.rvc_threshold_pct * 100):.1f}PCT"
             hub_rules = [
                 (shift_sym, "ROO_TARIFF_SHIFT_FAILED"),
                 (
@@ -745,13 +956,21 @@ def invert_tariff_tree(
         else:
             if not all_shift:
                 hub_violations.append("ROO_TARIFF_SHIFT_FAILED")
-            # Coupled RVC minimum customs value: cv >= non_originating / (1 - rvc_threshold)
+            # Coupled RVC constraint: (cv - non_orig) >= rvc_threshold * cv  <=>  cv * (1 - rvc_threshold) >= non_orig
             denom = Fraction(1) - scenario.rvc_threshold_pct
-            rvc_floor_cv = (non_originating_cost / denom) if denom > 0 else scenario.total_retail_or_b2b_price_usd
-            if rvc_floor_cv > scenario.total_retail_or_b2b_price_usd:
-                hub_violations.append(f"ROO_RVC_BELOW_{float(scenario.rvc_threshold_pct * 100):.1f}PCT")
+            if denom < 0:
+                hub_violations.append(rvc_tag)
+            elif denom == 0:
+                if non_originating_cost > 0:
+                    hub_violations.append(rvc_tag)
+                else:
+                    solved_cv = min_lawful_cv
             else:
-                solved_cv = max(min_lawful_cv, rvc_floor_cv)
+                rvc_floor_cv = non_originating_cost / denom
+                if rvc_floor_cv > retail_price:
+                    hub_violations.append(rvc_tag)
+                else:
+                    solved_cv = max(min_lawful_cv, rvc_floor_cv)
             if not substance_ok:
                 hub_violations.append("CBP_AI_SUBSTANCE_SHAM_LOW_KWH_OR_FTES")
 
@@ -771,6 +990,7 @@ def invert_tariff_tree(
             "program": fta_name,
             "compliant": origin_shift_ok,
             "violations": sorted(hub_violations),
+            "originating_territory": sorted(orig_territory),
             "customs_value_usd": float(round(solved_cv, 2)),
             "effective_rate_pct": float(round(eff_rate * 100, 2)),
             "effective_duty_usd": float(round(duty_usd, 2)),
@@ -782,12 +1002,16 @@ def invert_tariff_tree(
         })
 
     compliant_routes = [r for r in evaluated_routes if r["compliant"]]
-    best_route = min(
-        compliant_routes or evaluated_routes,
-        key=lambda r: (r["effective_duty_usd"], not r["taa_compliant"]),
+    best_route = (
+        min(
+            compliant_routes or evaluated_routes,
+            key=lambda r: (r["effective_duty_usd"], not r["taa_compliant"]),
+        )
+        if evaluated_routes
+        else {}
     )
     out = {
-        "ok": True,
+        "ok": bool(evaluated_routes) and retail_price > 0,
         "mode": "bom_verified_origin_inversion",
         "engine": "Stage2_Z3TariffTreeOriginInverter",
         "solver_backend": "z3_smt_optimize" if HAS_Z3 else "exact_fraction",
@@ -795,7 +1019,7 @@ def invert_tariff_tree(
         "finished_hts": format_hts(scenario.finished_hts_code),
         "baseline_cn_direct_duty_usd": float(round(baseline_duty, 2)),
         "software_decoupling_legal": software_decoupling_legal,
-        "decoupling_violations": sorted(decoupling_violations),
+        "decoupling_violations": sorted(set(decoupling_violations)),
         "customs_value_used_usd": float(round(best_route.get("customs_value_usd", min_lawful_cv), 2)),
         "best_lawful_route": best_route,
         "all_routes": sorted(evaluated_routes, key=lambda r: (not r["compliant"], r["effective_duty_usd"])),
@@ -816,27 +1040,49 @@ def solve_hts_rate_inversion_frontier(
     rvc_threshold_pct: Fraction = Fraction(35, 100),
     candidate_hubs: Sequence[str] = ("CN", "MX", "CA", "SG", "KR", "PL", "US_FTZ"),
 ) -> dict[str, Any]:
-    """Real Z3 rate-inversion & non-originating BOM ceiling solver grounded strictly in live USITC HTS rates."""
+    """Real Z3 rate-inversion & non-originating BOM ceiling solver grounded strictly in live USITC HTS & Ch.99 scope."""
     mfn = schedule.general_mfn_rate if schedule.general_mfn_rate is not None else Fraction(0)
     col2 = schedule.column2_other_rate
-    ch99_add = schedule.max_observed_ch99_add_rate
-    baseline_cn_observed_rate = mfn + ch99_add
+    cn_ch99, cn_ch99_tags = compute_ch99_rate_for_hub(
+        schedule.ch99_surcharges,
+        mfn,
+        "CN",
+        fallback_cn_add_rate=schedule.effective_cn_ch99_rate,
+    )
+    baseline_cn_observed_rate = mfn + cn_ch99
 
     routes: list[dict[str, Any]] = []
     for hub in candidate_hubs:
-        h = hub.upper()
+        h = hub.strip().upper()
+        if not h:
+            continue
         if h == "US_FTZ":
-            eff_rate = mfn
-            prog = "19 CFR 146.65 US FTZ (MFN Inversion + 0% Re-Export; Sec.301 PF Guarded)"
+            ftz_ch99, applied_tags = compute_ch99_rate_for_hub(
+                schedule.ch99_surcharges,
+                mfn,
+                "US_FTZ",
+                is_ftz_domestic=True,
+                fallback_cn_add_rate=schedule.effective_cn_ch99_rate,
+            )
+            base_hub_rate = mfn
+            hub_ch99 = ftz_ch99
+            prog = "19 CFR 146.65 US FTZ (Domestic Entry PF-Guarded; 0% Re-Export Share)"
             taa_ok = True
             max_non_orig_share = Fraction(1)
         elif h == "CN":
-            eff_rate = baseline_cn_observed_rate
-            prog = "USITC_GENERAL_MFN_PLUS_OBSERVED_CH99"
+            base_hub_rate = mfn
+            hub_ch99 = cn_ch99
+            applied_tags = cn_ch99_tags
+            prog = "USITC_GENERAL_MFN_PLUS_APPLICABLE_CH99"
             taa_ok = False
             max_non_orig_share = Fraction(1)
         else:
-            eff_rate, prog = _resolve_hub_preferential_rate(h, mfn, schedule.special_fta_iso2)
+            base_hub_rate, prog = _resolve_hub_preferential_rate(h, mfn, schedule.special_fta_iso2)
+            hub_ch99, applied_tags = compute_ch99_rate_for_hub(
+                schedule.ch99_surcharges,
+                base_hub_rate,
+                h,
+            )
             taa_ok = h in TAA_DESIGNATED_ISO2
             # Solve max non-originating BOM share via Z3 subject to (1 - s) >= rvc_threshold_pct
             if HAS_Z3:
@@ -851,18 +1097,42 @@ def solve_hts_rate_inversion_frontier(
             else:
                 max_non_orig_share = max(Fraction(0), Fraction(1) - rvc_threshold_pct)
 
-        rate_reduction_bps = (baseline_cn_observed_rate - eff_rate) * 10000
-        routes.append({
+        if HAS_Z3:
+            eff_sym = z3.Real(f"eff_rate_{h}")
+            red_sym = z3.Real(f"rate_reduction_{h}")
+            opt_r = z3.Optimize()
+            opt_r.add(
+                eff_sym == _q(base_hub_rate) + _q(hub_ch99),
+                red_sym == _q(baseline_cn_observed_rate) - eff_sym,
+            )
+            opt_r.minimize(eff_sym)
+            if opt_r.check() == z3.sat:
+                rm = opt_r.model()
+                eff_rate = _z3_rat_to_fraction(rm.eval(eff_sym, model_completion=True))
+                rate_reduction_bps = _z3_rat_to_fraction(rm.eval(red_sym, model_completion=True)) * 10000
+            else:
+                eff_rate = base_hub_rate + hub_ch99
+                rate_reduction_bps = (baseline_cn_observed_rate - eff_rate) * 10000
+        else:
+            eff_rate = base_hub_rate + hub_ch99
+            rate_reduction_bps = (baseline_cn_observed_rate - eff_rate) * 10000
+
+        route_obj: dict[str, Any] = {
             "assembly_hub": h,
             "program": prog,
             "effective_rate_pct": float(round(eff_rate * 100, 4)),
+            "applied_ch99_rate_pct": float(round(hub_ch99 * 100, 4)),
+            "applied_ch99_headings": applied_tags,
             "rate_reduction_vs_observed_baseline_bps": float(round(rate_reduction_bps, 2)),
             "max_non_originating_bom_share_pct": float(round(max_non_orig_share * 100, 2)),
             "taa_compliant": taa_ok,
             "listed_free_in_usitc_special": h in schedule.special_fta_iso2,
             "effective_duty_usd": None,
             "duty_savings_usd": None,
-        })
+        }
+        if h == "US_FTZ":
+            route_obj["reexport_effective_rate_pct"] = 0.0
+        routes.append(route_obj)
 
     routes.sort(key=lambda r: (r["effective_rate_pct"], not r["taa_compliant"], r["assembly_hub"]))
     out = {
@@ -874,7 +1144,8 @@ def solve_hts_rate_inversion_frontier(
         "hts_description": schedule.description,
         "live_general_mfn_rate_pct": float(round(mfn * 100, 4)) if schedule.general_mfn_rate is not None else None,
         "live_column2_other_rate_pct": float(round(col2 * 100, 4)) if col2 is not None else None,
-        "live_observed_ch99_add_rate_pct": float(round(ch99_add * 100, 4)),
+        "live_observed_ch99_add_rate_pct": float(round(cn_ch99 * 100, 4)),
+        "ch99_specific_duty_notes": list(schedule.ch99_specific_duty_notes),
         "usitc_special_fta_iso2": sorted(schedule.special_fta_iso2),
         "baseline_cn_direct_duty_usd": None,
         "best_lawful_route": routes[0] if routes else {},
@@ -1152,7 +1423,7 @@ def evaluate_loper_bright_and_corridor(
     elif usitc_schedule is not None:
         corridor_basis = "live_usitc_hts_schedule"
         frontier = solve_hts_rate_inversion_frontier(usitc_schedule)
-        base_rate = (usitc_schedule.general_mfn_rate or Fraction(0)) + usitc_schedule.max_observed_ch99_add_rate
+        base_rate = (usitc_schedule.general_mfn_rate or Fraction(0)) + usitc_schedule.effective_cn_ch99_rate
         for rt in frontier["all_routes"]:
             hub_rate = Fraction(str(rt["effective_rate_pct"])) / 100
             alpha_usd: float | None = None

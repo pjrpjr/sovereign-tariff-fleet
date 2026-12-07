@@ -8,6 +8,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
 from pathlib import Path
+import re
 import signal
 import threading
 import time
@@ -43,7 +44,8 @@ def run_hunting_cycle(
     hts = hts_override.strip() or TRACKED_HTS_TARGETS[target_idx]
     packet = run_live_tariff_xray(hts_or_keyword=hts, compose_bazaar=compose_bazaar)
 
-    dossier_path = dossiers_dir / f"dossier_{hts.replace('.', '')}.md"
+    hts_slug = re.sub(r"[^A-Za-z0-9_-]", "_", hts.replace(".", "")).strip("_")[:48] or "hts"
+    dossier_path = dossiers_dir / f"dossier_{hts_slug}.md"
     write_prospect_dossier_md(packet, dossier_path)
 
     outreach_result: dict[str, Any] | None = None
@@ -108,7 +110,10 @@ class _FleetHTTPHandler(BaseHTTPRequestHandler):
         else:
             fp = self.state_dir / "daemon_status.json"
         if fp.is_file():
-            self._send_json(200, json.loads(fp.read_text(encoding="utf-8")))
+            try:
+                self._send_json(200, json.loads(fp.read_text(encoding="utf-8")))
+            except (OSError, json.JSONDecodeError) as exc:
+                self._send_json(503, {"ok": False, "error": f"state_read_failed:{exc}"})
         else:
             self._send_json(200, {"ok": False, "status": "initializing"})
 
@@ -116,9 +121,23 @@ class _FleetHTTPHandler(BaseHTTPRequestHandler):
         if self.path.rstrip("/") != "/mcp":
             self._send_json(404, {"ok": False, "error": "not_found"})
             return
-        ln = int(self.headers.get("Content-Length") or 0)
+        try:
+            ln = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            self._send_json(400, {"jsonrpc": "2.0", "id": None, "error": {"code": -32600, "message": "invalid_content_length"}})
+            return
+        if ln < 0 or ln > 1_048_576:
+            self._send_json(413, {"jsonrpc": "2.0", "id": None, "error": {"code": -32600, "message": "payload_too_large"}})
+            return
         raw = self.rfile.read(ln) if ln > 0 else b"{}"
-        msg = json.loads(raw.decode("utf-8"))
+        try:
+            msg = json.loads(raw.decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+            self._send_json(400, {"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": f"parse_error:{exc}"}})
+            return
+        if not isinstance(msg, dict):
+            self._send_json(400, {"jsonrpc": "2.0", "id": None, "error": {"code": -32600, "message": "invalid_request"}})
+            return
         req_id = msg.get("id")
         method = msg.get("method")
         if method == "initialize":
@@ -130,23 +149,35 @@ class _FleetHTTPHandler(BaseHTTPRequestHandler):
                     "result": {
                         "protocolVersion": "2024-11-05",
                         "capabilities": {"tools": {}},
-                        "serverInfo": {"name": "sovereign-tariff-fleet", "version": "2.0.0"},
+                        "serverInfo": {"name": "sovereign-tariff-fleet", "version": "2.0.1"},
                     },
                 },
             )
         elif method == "tools/list":
             self._send_json(200, {"jsonrpc": "2.0", "id": req_id, "result": {"tools": TOOLS}})
         elif method == "tools/call":
-            params = msg.get("params") or {}
-            res = handle_tool_call(str(params.get("name") or ""), params.get("arguments") or {})
-            self._send_json(
-                200,
-                {
-                    "jsonrpc": "2.0",
-                    "id": req_id,
-                    "result": {"content": [{"type": "text", "text": json.dumps(res, ensure_ascii=False)}]},
-                },
-            )
+            params = msg.get("params") if isinstance(msg.get("params"), dict) else {}
+            tname = str(params.get("name") or "")
+            targs = params.get("arguments") if isinstance(params.get("arguments"), dict) else {}
+            try:
+                res = handle_tool_call(tname, targs)
+                self._send_json(
+                    200,
+                    {
+                        "jsonrpc": "2.0",
+                        "id": req_id,
+                        "result": {"content": [{"type": "text", "text": json.dumps(res, ensure_ascii=False)}]},
+                    },
+                )
+            except Exception as exc:
+                self._send_json(
+                    200,
+                    {
+                        "jsonrpc": "2.0",
+                        "id": req_id,
+                        "result": {"isError": True, "content": [{"type": "text", "text": str(exc)}]},
+                    },
+                )
         else:
             self._send_json(404, {"jsonrpc": "2.0", "id": req_id, "error": {"code": -32601, "message": "not_found"}})
 

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "sovereign-tariff-fleet"
-version = "2.0.0"
+version = "2.0.1"
 description = "Z3 formal customs tariff-tree inverter, 19 U.S.C. 1313(j)(2) duty drawback matching engine, US FTZ inverted-tariff compiler, and TAA pre-solicitation GovCon RFI arbitrage MCP."
 readme = "README.md"
 license = {text = "MIT"}
