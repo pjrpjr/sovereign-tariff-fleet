@@ -1,12 +1,13 @@
 # HANDOFF — Sovereign Tariff & RFP Arbitrage Fleet (`crossborder-tariff-sovereignty-fleet`)
 
 - **Scale / Layer**: `civilization` / `L2_sovereign_organism` (`curated`) · **Mother**: `ultimate-wish-machine` · **Session**: `7bb624d5-5183-44f2-b8e9-df8ff79bdbbf`
+- **Lifecycle / Red-Team Verdict**: **`HUNTING` (`HUNTING_ACTIVE`, Red-Team `ACTION=APPROVED`)**
 - **Accounting Split (Rule 3.2 / TG-015)**:
-  - **`S2_TECH_PASS` = VERIFIED LIVE** (public MIT repo + CI + v1.0.0 release + Pages portal + Official MCP Registry + 3 x402/MCP directory PRs + 24×7 RackNerd hunting daemon `systemd` active + 2 paid Causal Bazaar cards passing `4/4` cold settlement, `10%` ArchiveCache & `$0` fail-closed + 7 live sibling Bazaar node integrations + 4 live SEC EDGAR/GLEIF/MX-verified B2B recovery dossiers).
+  - **`S2_TECH_PASS` = VERIFIED LIVE** (public MIT repo + CI + v1.0.0 release + Pages portal + `/llms.txt` + Official MCP Registry + `x402scan.com` registered `2032197c-627e-49fc-9488-b464bc3d502e` & `e3176be4-475f-4049-9951-98b6b25308b7` + 3 x402/MCP directory PRs + 24×7 RackNerd hunting daemon `systemd` active + 2 paid Causal Bazaar cards passing `4/4` cold settlement, `10%` ArchiveCache & `$0` fail-closed + 7 live sibling Bazaar node integrations + 4 live SEC EDGAR/GLEIF/MX-verified B2B recovery dossiers).
   - **`S3_STRANGER_CASH` = `$0.00`** (internal test settlement via `grok_bot` buyer wallet on `p2p_9c0d3f3e50ff` stall proves live payment/caching rails only; third-party customer USD/USDC = `$0.00` pending `G-38`/`G-39`/`G-14`).
 
 ## Live External Proof Ledger
-- **Repo / Release / Portal**: https://github.com/pjrpjr/sovereign-tariff-fleet · `v1.0.0` · https://pjrpjr.github.io/sovereign-tariff-fleet/
+- **Repo / Release / Portal / Agent Map**: https://github.com/pjrpjr/sovereign-tariff-fleet · `v1.0.0` · https://pjrpjr.github.io/sovereign-tariff-fleet/ · https://pjrpjr.github.io/sovereign-tariff-fleet/llms.txt
 - **Official MCP Registry**: `io.github.pjrpjr/sovereign-tariff-fleet@1.0.0` (`status: active`)
 - **Directory PRs**: [Recall-Kitchen#198](https://github.com/Recall-Kitchen/awesome-x402-mcp-services/pull/198), [xpaysh/awesome-x402#2537](https://github.com/xpaysh/awesome-x402/pull/2537), [paidmcp/directory#58](https://github.com/paidmcp/directory/pull/58)
 - **Causal Bazaar PR (Merged)**: https://github.com/pjrpjr/causal-bazaar-cards/pull/25 (`cccc846`)

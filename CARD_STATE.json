@@ -6,12 +6,17 @@
   "tier": "curated",
   "mother": "ultimate-wish-machine",
   "taste_axioms": ["TG-016", "TG-017", "TG-019", "TG-020", "TG-024"],
-  "stage": "S2_TECH_PASS",
+  "stage": "HUNTING_ACTIVE",
   "stranger_cash_usd": 0.0,
   "repo_url": "https://github.com/pjrpjr/sovereign-tariff-fleet",
   "release_url": "https://github.com/pjrpjr/sovereign-tariff-fleet/releases/tag/v1.0.0",
   "portal_url": "https://pjrpjr.github.io/sovereign-tariff-fleet/",
+  "llms_txt_url": "https://pjrpjr.github.io/sovereign-tariff-fleet/llms.txt",
   "mcp_registry_id": "io.github.pjrpjr/sovereign-tariff-fleet@1.0.0",
+  "x402scan_resource_ids": [
+    "2032197c-627e-49fc-9488-b464bc3d502e",
+    "e3176be4-475f-4049-9951-98b6b25308b7"
+  ],
   "directory_prs": [
     "https://github.com/Recall-Kitchen/awesome-x402-mcp-services/pull/198",
     "https://github.com/xpaysh/awesome-x402/pull/2537",
