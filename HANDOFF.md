@@ -10,6 +10,7 @@
     4. Replaced all substring keyword score adders and static corridor ratio tables (`0.35/0.85/0.90/0.80`) with structured Federal Register agency/CFR/deadline classification and USITC/Z3-derived corridor rates.
     5. Installed `z3-solver==5.5.0.0` in RackNerd `.venv` and upgraded `crossborder-tariff-fleet.service` to v2.0.0 (`solver_backend: z3_smt_optimize`, 6/6 live `.gov`/EU sources green).
     6. Froze immutable `AMBITION_CONTRACT.json` (`ambition-contract/2.0`) and verified live 3-target metamorphic variance (`evidence/live_probe_850760.json` vs `854143` vs `870829`) via `--metamorphic-diff`.
+    7. Opened `pjrpjr/causal-bazaar-cards` [PR #30](https://github.com/pjrpjr/causal-bazaar-cards/pull/30) upgrading both live Causal Bazaar x402 cards (`z3_hts_tariff_drawback_inverter_live` & `crossborder_rfi_taa_arbitrage_fleet_live`) to zero-fabrication v2.0.0.
 
 ## Per-Pillar Limb Fidelity Scorecard (`AMBITION_CONTRACT.json`)
 - `P1_Z3_SYMBOLIC_TARIFF_AND_DRAWBACK_SOLVER`: **`FORGED_VERIFIED`** (`z3_core.py`, `models.py`; live `--metamorphic-diff` PASS on `8507.60` `3.4%` vs `8541.43` `0%+15% Ch.99` vs `8708.29` `2.5%`).
