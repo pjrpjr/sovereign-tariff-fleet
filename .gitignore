@@ -6,3 +6,6 @@ build/
 .pytest_cache/
 *.sqlite3*
 .venv/
+empire_bus/
+FRACTAL_PEERS.json
+
