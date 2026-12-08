@@ -1,10 +1,9 @@
-"""24x7 Autonomous Uncastrated Tariff, Drawback, RFI & Corridor Hunting Daemon (v2.0, RackNerd systemd)."""
+"""24x7 Autonomous Uncastrated 4-Blade Tariff, Drawback, RFI & Corridor Hunting Daemon (v3.0, RackNerd systemd)."""
 
 from __future__ import annotations
 
 import argparse
 from datetime import datetime, timezone
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
 from pathlib import Path
@@ -19,13 +18,25 @@ from .dossier_and_clearing import (
     run_live_tariff_xray,
     write_prospect_dossier_md,
 )
-from .mcp_and_cli import TOOLS, handle_tool_call
+from .exchange_server import (
+    DEFAULT_BIND_HOST,
+    DEFAULT_BIND_PORT,
+    DEFAULT_STATE_DIR,
+    ExchangeHTTPHandler,
+    create_exchange_server,
+)
+from .mcp_and_cli import SERVER_VERSION
+from .outreach_and_clearing import (
+    PUBLIC_EXCHANGE_DEFAULT_URL,
+    register_public_exchange_route,
+)
 from .z3_core import HAS_Z3
 
 _STOP = threading.Event()
-DEFAULT_STATE_DIR = Path.home() / ".sovereign-tariff-fleet"
-
 TRACKED_HTS_TARGETS: tuple[str, ...] = ("8507.60", "8541.43", "8708.29", "8471.50", "8504.40", "8517.62")
+
+# Backward-compatible HTTP handler alias for existing tests & integrations
+_FleetHTTPHandler = ExchangeHTTPHandler
 
 
 def run_hunting_cycle(
@@ -61,8 +72,10 @@ def run_hunting_cycle(
     s2 = packet.get("stage2_origin_inversion", {})
     status = {
         "ok": True,
-        "schema_version": "sovereign-tariff-xray/2.0",
+        "version": SERVER_VERSION,
+        "schema_version": "sovereign-tariff-xray/3.0",
         "service": "crossborder-tariff-sovereignty-fleet",
+        "public_url": PUBLIC_EXCHANGE_DEFAULT_URL,
         "solver_backend": "z3_smt_optimize" if HAS_Z3 else "exact_fraction",
         "updated_at_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "cycle_ms": round((time.monotonic() - t0) * 1000.0, 1),
@@ -90,112 +103,22 @@ def run_hunting_cycle(
     return status
 
 
-class _FleetHTTPHandler(BaseHTTPRequestHandler):
-    state_dir: Path = DEFAULT_STATE_DIR
-
-    def log_message(self, fmt: str, *args: object) -> None:
-        return
-
-    def _send_json(self, code: int, obj: Any) -> None:
-        body = json.dumps(obj, ensure_ascii=False, default=str).encode("utf-8")
-        self.send_response(code)
-        self.send_header("Content-Type", "application/json; charset=utf-8")
-        self.send_header("Content-Length", str(len(body)))
-        self.end_headers()
-        self.wfile.write(body)
-
-    def do_GET(self) -> None:
-        if self.path.startswith("/radar"):
-            fp = self.state_dir / "latest_radar_packet.json"
-        else:
-            fp = self.state_dir / "daemon_status.json"
-        if fp.is_file():
-            try:
-                self._send_json(200, json.loads(fp.read_text(encoding="utf-8")))
-            except (OSError, json.JSONDecodeError) as exc:
-                self._send_json(503, {"ok": False, "error": f"state_read_failed:{exc}"})
-        else:
-            self._send_json(200, {"ok": False, "status": "initializing"})
-
-    def do_POST(self) -> None:
-        if self.path.rstrip("/") != "/mcp":
-            self._send_json(404, {"ok": False, "error": "not_found"})
-            return
-        try:
-            ln = int(self.headers.get("Content-Length") or 0)
-        except ValueError:
-            self._send_json(400, {"jsonrpc": "2.0", "id": None, "error": {"code": -32600, "message": "invalid_content_length"}})
-            return
-        if ln < 0 or ln > 1_048_576:
-            self._send_json(413, {"jsonrpc": "2.0", "id": None, "error": {"code": -32600, "message": "payload_too_large"}})
-            return
-        raw = self.rfile.read(ln) if ln > 0 else b"{}"
-        try:
-            msg = json.loads(raw.decode("utf-8"))
-        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
-            self._send_json(400, {"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": f"parse_error:{exc}"}})
-            return
-        if not isinstance(msg, dict):
-            self._send_json(400, {"jsonrpc": "2.0", "id": None, "error": {"code": -32600, "message": "invalid_request"}})
-            return
-        req_id = msg.get("id")
-        method = msg.get("method")
-        if method == "initialize":
-            self._send_json(
-                200,
-                {
-                    "jsonrpc": "2.0",
-                    "id": req_id,
-                    "result": {
-                        "protocolVersion": "2024-11-05",
-                        "capabilities": {"tools": {}},
-                        "serverInfo": {"name": "sovereign-tariff-fleet", "version": "2.1.1"},
-                    },
-                },
-            )
-        elif method == "tools/list":
-            self._send_json(200, {"jsonrpc": "2.0", "id": req_id, "result": {"tools": TOOLS}})
-        elif method == "tools/call":
-            params = msg.get("params") if isinstance(msg.get("params"), dict) else {}
-            tname = str(params.get("name") or "")
-            targs = params.get("arguments") if isinstance(params.get("arguments"), dict) else {}
-            try:
-                res = handle_tool_call(tname, targs)
-                self._send_json(
-                    200,
-                    {
-                        "jsonrpc": "2.0",
-                        "id": req_id,
-                        "result": {"content": [{"type": "text", "text": json.dumps(res, ensure_ascii=False)}]},
-                    },
-                )
-            except Exception as exc:
-                self._send_json(
-                    200,
-                    {
-                        "jsonrpc": "2.0",
-                        "id": req_id,
-                        "result": {"isError": True, "content": [{"type": "text", "text": str(exc)}]},
-                    },
-                )
-        else:
-            self._send_json(404, {"jsonrpc": "2.0", "id": req_id, "error": {"code": -32601, "message": "not_found"}})
-
-
 def main() -> int:
-    ap = argparse.ArgumentParser()
+    ap = argparse.ArgumentParser(description="Sovereign Tariff Fleet 24x7 Hunting Daemon & Unified 4-Blade Exchange v3.0")
     ap.add_argument("--once", action="store_true")
     ap.add_argument("--hts", default="", help="Optional single HTS override for --once verification")
     ap.add_argument("--interval-sec", type=int, default=1800)
     ap.add_argument(
         "--host",
-        default=os.environ.get("TARIFF_FLEET_HOST", "127.0.0.1"),
-        help="Bind host (pass '0.0.0.0' behind TLS reverse proxy)",
+        default=os.environ.get("TARIFF_FLEET_HOST", DEFAULT_BIND_HOST),
+        help="Bind host (default 0.0.0.0 behind FastMesh wildcard TLS gateway)",
     )
-    ap.add_argument("--port", type=int, default=18896)
+    ap.add_argument("--port", type=int, default=int(os.environ.get("TARIFF_FLEET_PORT", str(DEFAULT_BIND_PORT))))
     ap.add_argument("--state-dir", default=str(DEFAULT_STATE_DIR))
+    ap.add_argument("--public-url", default=os.environ.get("TARIFF_FLEET_PUBLIC_URL", PUBLIC_EXCHANGE_DEFAULT_URL))
     ap.add_argument("--compose-bazaar", action="store_true")
-    ap.add_argument("--dispatch-dossier-to", default="", help="Optional verified recipient email (requires G-38 Resend domain)")
+    ap.add_argument("--register-public-route", action="store_true", help="Register https://tariff.fastmesh.dev via FastMesh Gateway")
+    ap.add_argument("--dispatch-dossier-to", default="", help="Optional recipient email (live Resend tariff@fastmesh.dev -> AgentMail)")
     args = ap.parse_args()
     sdir = Path(args.state_dir).expanduser().resolve()
 
@@ -217,20 +140,43 @@ def main() -> int:
     for sig in (signal.SIGTERM, signal.SIGINT):
         signal.signal(sig, lambda *_: _STOP.set())
 
-    _FleetHTTPHandler.state_dir = sdir
-    srv = ThreadingHTTPServer((args.host, args.port), _FleetHTTPHandler)
+    if args.register_public_route:
+        try:
+            register_public_exchange_route(slug="tariff", upstream_port=args.port)
+        except Exception:
+            pass
+
+    srv = create_exchange_server(
+        host=args.host,
+        port=args.port,
+        state_dir=sdir,
+        public_url=args.public_url,
+    )
     threading.Thread(target=srv.serve_forever, daemon=True).start()
 
     while not _STOP.is_set():
         try:
-            run_hunting_cycle(sdir, compose_bazaar=args.compose_bazaar)
+            run_hunting_cycle(
+                sdir,
+                compose_bazaar=args.compose_bazaar,
+                dispatch_to_email=args.dispatch_dossier_to,
+            )
         except Exception as exc:
             err_file = sdir / "daemon_status.json"
             err_file.write_text(json.dumps({"ok": False, "error": str(exc)[:240]}) + "\n", encoding="utf-8")
         _STOP.wait(max(60, args.interval_sec))
     srv.shutdown()
+    srv.server_close()
     return 0
 
+
+__all__ = [
+    "DEFAULT_STATE_DIR",
+    "TRACKED_HTS_TARGETS",
+    "_FleetHTTPHandler",
+    "main",
+    "run_hunting_cycle",
+]
 
 if __name__ == "__main__":
     raise SystemExit(main())

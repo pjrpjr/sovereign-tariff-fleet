@@ -1,7 +1,8 @@
 {
   "ok": true,
-  "schema_version": "sovereign-tariff-xray/2.0",
-  "generated_at_utc": "2026-12-08T00:26:09Z",
+  "schema_version": "sovereign-tariff-xray/3.0",
+  "generated_at_utc": "2026-12-08T13:35:26Z",
+  "public_exchange_url": "https://tariff.fastmesh.dev",
   "query": "8507.60",
   "resolved_hts8": "85076000",
   "live_sources_status": {
@@ -133,7 +134,7 @@
     {
       "htsno": "9903.05.31",
       "hts_digits": "99030531",
-      "description": "Except for products described in headings 9903.05.85\u20139903.05.92, articles the product of China, as provided for in U.S. note 52 to this subchapter",
+      "description": "Except for products described in headings 9903.05.85–9903.05.92, articles the product of China, as provided for in U.S. note 52 to this subchapter",
       "general_rate_raw": "The duty provided in the applicable subheading + 12.5%",
       "special_rate_raw": "The duty provided in the applicable subheading + 12.5%",
       "incremental_rate_pct": 12.5,
@@ -163,7 +164,7 @@
     {
       "htsno": "9903.05.49",
       "hts_digits": "99030549",
-      "description": "Except for products described in headings 9903.05.85\u20139903.05.92, articles the product of Japan, with an ad valorem (or ad valorem equivalent) rate of duty under column 1 less than 12.5 percent, as provided for in U.S. no",
+      "description": "Except for products described in headings 9903.05.85–9903.05.92, articles the product of Japan, with an ad valorem (or ad valorem equivalent) rate of duty under column 1 less than 12.5 percent, as provided for in U.S. no",
       "general_rate_raw": "12.5%",
       "special_rate_raw": "12.5%",
       "incremental_rate_pct": 12.5,
@@ -193,7 +194,7 @@
     {
       "htsno": "9903.05.68",
       "hts_digits": "99030568",
-      "description": "Except for products described in headings 9903.05.85\u20139903.05.92, articles the product of Singapore, as provided for in U.S. note 52 to this subchapter",
+      "description": "Except for products described in headings 9903.05.85–9903.05.92, articles the product of Singapore, as provided for in U.S. note 52 to this subchapter",
       "general_rate_raw": "The duty provided in the applicable subheading + 12.5%",
       "special_rate_raw": "The duty provided in the applicable subheading + 12.5%",
       "incremental_rate_pct": 12.5,
@@ -223,7 +224,7 @@
     {
       "htsno": "9903.05.71",
       "hts_digits": "99030571",
-      "description": "Except for products described in headings 9903.05.85\u20139903.05.92, articles the product of South Korea, with an ad valorem (or ad valorem equivalent) rate of duty under column 1 less than 12.5 percent, as provided for in U",
+      "description": "Except for products described in headings 9903.05.85–9903.05.92, articles the product of South Korea, with an ad valorem (or ad valorem equivalent) rate of duty under column 1 less than 12.5 percent, as provided for in U",
       "general_rate_raw": "12.5%",
       "special_rate_raw": "12.5%",
       "incremental_rate_pct": 12.5,
@@ -253,7 +254,7 @@
     {
       "htsno": "9903.05.84",
       "hts_digits": "99030584",
-      "description": "Except for products described in headings 9903.05.85\u20139903.05.92, articles the product of Vietnam, as provided for in U.S. note 52 to this subchapter",
+      "description": "Except for products described in headings 9903.05.85–9903.05.92, articles the product of Vietnam, as provided for in U.S. note 52 to this subchapter",
       "general_rate_raw": "The duty provided in the applicable subheading + 12.5%",
       "special_rate_raw": "The duty provided in the applicable subheading + 12.5%",
       "incremental_rate_pct": 12.5,
@@ -283,7 +284,7 @@
     {
       "htsno": "9903.05.29",
       "hts_digits": "99030529",
-      "description": "Except for products described in headings 9903.05.85\u20139903.05.93, articles the product of Canada, as provided for in U.S. note 52 to this subchapter",
+      "description": "Except for products described in headings 9903.05.85–9903.05.93, articles the product of Canada, as provided for in U.S. note 52 to this subchapter",
       "general_rate_raw": "The duty provided in the applicable subheading + 10%",
       "special_rate_raw": "The duty provided in the applicable subheading + 10%",
       "incremental_rate_pct": 10.0,
@@ -315,7 +316,7 @@
     {
       "htsno": "9903.05.39",
       "hts_digits": "99030539",
-      "description": "Except for products described in headings 9903.05.85\u20139903.05.92 and 9903.05.97, articles the product of a member state of the European Union, with an ad valorem (or ad valorem equivalent) rate of duty under column 1 less",
+      "description": "Except for products described in headings 9903.05.85–9903.05.92 and 9903.05.97, articles the product of a member state of the European Union, with an ad valorem (or ad valorem equivalent) rate of duty under column 1 less",
       "general_rate_raw": "10%",
       "special_rate_raw": "10%",
       "incremental_rate_pct": 10.0,
@@ -404,9 +405,9 @@
     ],
     "hard_gate_required_for_filing": "G-38",
     "statutory_basis": [
-      "19 U.S.C. \u00a7 1313(j)(2) (8-digit HTS substitution unused drawback; 99% statutory cap)",
-      "19 CFR \u00a7 190.3(a)-(b) (Ordinary/Sec.301/Sec.201/MPF/HMT eligible; AD/CVD & Sec.232 barred)",
-      "19 CFR \u00a7 190.32 & \u00a7 190.33 (5-year window & documented possession/waiver chain)"
+      "19 U.S.C. § 1313(j)(2) (8-digit HTS substitution unused drawback; 99% statutory cap)",
+      "19 CFR § 190.3(a)-(b) (Ordinary/Sec.301/Sec.201/MPF/HMT eligible; AD/CVD & Sec.232 barred)",
+      "19 CFR § 190.32 & § 190.33 (5-year window & documented possession/waiver chain)"
     ],
     "proof_sha256": "2e644aa0f1c8c149f386539b9df3e85203cd2d0a0a33249f954f58b11613ce07"
   },
@@ -578,8 +579,8 @@
     "citations": [
       "USITC Official HTS Schedule (hts.usitc.gov)",
       "19 CFR Part 102 / Part 182 (USMCA Substantial Transformation & RVC)",
-      "19 CFR \u00a7 146.65 (US FTZ Classification & Valuation)",
-      "48 CFR \u00a7 25.400 (FAR Trade Agreements Act TAA Eligibility)"
+      "19 CFR § 146.65 (US FTZ Classification & Valuation)",
+      "48 CFR § 25.400 (FAR Trade Agreements Act TAA Eligibility)"
     ],
     "proof_sha256": "606b363b3311ba28c56c2d95fabdd0f96460227a54c8991a7e93925cc65e12db"
   },
@@ -592,116 +593,26 @@
     "taa_verified": true,
     "taa_violations": [],
     "opportunities_analyzed": 10,
-    "rfi_spec_capture_count": 4,
+    "rfi_spec_capture_count": 2,
     "ranked_opportunities": [
       {
-        "notice_id": "9b6180e4020d4cb29db1bd3cb54509c4",
+        "notice_id": "86e6a2f4c5054d13894305d920d3b9e7",
         "source": "SAM_GOV",
         "notice_type": "Sources Sought",
-        "title": "6515--Battery Packs and Wi-Fi Cards",
-        "agency": "VETERANS AFFAIRS, DEPARTMENT OF",
-        "naics_or_cpv": "339112",
-        "psc_code": "6515",
-        "solicitation_number": "36C26227Q0152",
-        "set_aside": null,
-        "point_of_contact_email": "Sam.choo@va.gov",
-        "estimated_value_usd": null,
-        "published_value_native": null,
-        "published_currency": null,
-        "usaspending_historical_median_award_usd": 67921798.32,
-        "usaspending_award_count": 5,
-        "usaspending_top_incumbent": "MCKESSON MEDICAL-SURGICAL GOVERNMENT SOLUTIONS LLC",
-        "deadline": "2026-11-30T18:00:00+00:00",
-        "taa_required": true,
-        "taa_compliant_under_proposed_origin": true,
-        "is_pre_solicitation_rfi_capture": true,
-        "incumbent_benchmark_usd": null,
-        "our_landed_taa_unit_usd": null,
-        "optimal_bid_usd": null,
-        "projected_unit_margin_usd": null,
-        "cost_collapse_vs_incumbent_pct": null,
-        "pricing_status": "requires_caller_bom_and_incumbent_quote",
-        "rfi_spec_capture_brief": "RFI_SPEC_CAPTURE(9b6180e4020d4cb29db1bd3cb54509c4): Propose TAA-compliant MX modular assembly (48 CFR 25.4) (pending live BOM/quote calibration) with immutable origin & NIST/FIPS firmware provenance.",
-        "url": "https://sam.gov/opp/9b6180e4020d4cb29db1bd3cb54509c4/view"
-      },
-      {
-        "notice_id": "e3d7e8358cb240f7aaf30fbc30478cc2",
-        "source": "SAM_GOV",
-        "notice_type": "Sources Sought",
-        "title": "6515--Philips Lithium-Ion Batteries and Barcode Scanner",
-        "agency": "VETERANS AFFAIRS, DEPARTMENT OF",
-        "naics_or_cpv": "339112",
-        "psc_code": "6515",
-        "solicitation_number": "36C24527Q0057",
-        "set_aside": null,
-        "point_of_contact_email": "tara.davis4@va.gov",
-        "estimated_value_usd": null,
-        "published_value_native": null,
-        "published_currency": null,
-        "usaspending_historical_median_award_usd": 67921798.32,
-        "usaspending_award_count": 5,
-        "usaspending_top_incumbent": "MCKESSON MEDICAL-SURGICAL GOVERNMENT SOLUTIONS LLC",
-        "deadline": "2026-11-19T14:00:00+00:00",
-        "taa_required": true,
-        "taa_compliant_under_proposed_origin": true,
-        "is_pre_solicitation_rfi_capture": true,
-        "incumbent_benchmark_usd": null,
-        "our_landed_taa_unit_usd": null,
-        "optimal_bid_usd": null,
-        "projected_unit_margin_usd": null,
-        "cost_collapse_vs_incumbent_pct": null,
-        "pricing_status": "requires_caller_bom_and_incumbent_quote",
-        "rfi_spec_capture_brief": "RFI_SPEC_CAPTURE(e3d7e8358cb240f7aaf30fbc30478cc2): Propose TAA-compliant MX modular assembly (48 CFR 25.4) (pending live BOM/quote calibration) with immutable origin & NIST/FIPS firmware provenance.",
-        "url": "https://sam.gov/opp/e3d7e8358cb240f7aaf30fbc30478cc2/view"
-      },
-      {
-        "notice_id": "6ec1337a4e5c4f51bbac413a1a28a486",
-        "source": "SAM_GOV",
-        "notice_type": "Sources Sought",
-        "title": "Long-Duration Energy Storage (LDES) Battery System",
-        "agency": "ENERGY, DEPARTMENT OF",
-        "naics_or_cpv": "",
-        "psc_code": null,
-        "solicitation_number": "INL-26-050",
-        "set_aside": null,
-        "point_of_contact_email": null,
-        "estimated_value_usd": null,
-        "published_value_native": null,
-        "published_currency": null,
-        "usaspending_historical_median_award_usd": null,
-        "usaspending_award_count": null,
-        "usaspending_top_incumbent": null,
-        "deadline": "2026-12-16T06:59:00+00:00",
-        "taa_required": true,
-        "taa_compliant_under_proposed_origin": true,
-        "is_pre_solicitation_rfi_capture": true,
-        "incumbent_benchmark_usd": null,
-        "our_landed_taa_unit_usd": null,
-        "optimal_bid_usd": null,
-        "projected_unit_margin_usd": null,
-        "cost_collapse_vs_incumbent_pct": null,
-        "pricing_status": "requires_caller_bom_and_incumbent_quote",
-        "rfi_spec_capture_brief": "RFI_SPEC_CAPTURE(6ec1337a4e5c4f51bbac413a1a28a486): Propose TAA-compliant MX modular assembly (48 CFR 25.4) (pending live BOM/quote calibration) with immutable origin & NIST/FIPS firmware provenance.",
-        "url": "https://sam.gov/opp/6ec1337a4e5c4f51bbac413a1a28a486/view"
-      },
-      {
-        "notice_id": "55c1859851d249708ed8f16150b3598e",
-        "source": "SAM_GOV",
-        "notice_type": "Sources Sought",
-        "title": "Sources Sought - POST TEST LITHIUM BATTERY STORAGE",
+        "title": "Department of Defense Secure Access File Exchange Modernization",
         "agency": "DEPT OF DEFENSE",
-        "naics_or_cpv": "",
-        "psc_code": null,
-        "solicitation_number": "N00167-27-RFPREQ-CD-102-0002",
-        "set_aside": null,
-        "point_of_contact_email": null,
+        "naics_or_cpv": "541512",
+        "psc_code": "DA01",
+        "solicitation_number": "622673683",
+        "set_aside": "NONE",
+        "point_of_contact_email": "shawn.m.dostie.civ@mail.mil",
         "estimated_value_usd": null,
         "published_value_native": null,
         "published_currency": null,
-        "usaspending_historical_median_award_usd": null,
-        "usaspending_award_count": null,
-        "usaspending_top_incumbent": null,
-        "deadline": "2026-11-18T22:00:00+00:00",
+        "usaspending_historical_median_award_usd": 1364336312.22,
+        "usaspending_award_count": 5,
+        "usaspending_top_incumbent": "ORACLE HEALTH GOVERNMENT SERVICES, INC.",
+        "deadline": "2026-12-10T21:00:00+00:00",
         "taa_required": true,
         "taa_compliant_under_proposed_origin": true,
         "is_pre_solicitation_rfi_capture": true,
@@ -711,44 +622,44 @@
         "projected_unit_margin_usd": null,
         "cost_collapse_vs_incumbent_pct": null,
         "pricing_status": "requires_caller_bom_and_incumbent_quote",
-        "rfi_spec_capture_brief": "RFI_SPEC_CAPTURE(55c1859851d249708ed8f16150b3598e): Propose TAA-compliant MX modular assembly (48 CFR 25.4) (pending live BOM/quote calibration) with immutable origin & NIST/FIPS firmware provenance.",
-        "url": "https://sam.gov/opp/55c1859851d249708ed8f16150b3598e/view"
+        "rfi_spec_capture_brief": "RFI_SPEC_CAPTURE(86e6a2f4c5054d13894305d920d3b9e7): Propose TAA-compliant MX modular assembly (48 CFR 25.4) (pending live BOM/quote calibration) with immutable origin & NIST/FIPS firmware provenance.",
+        "url": "https://sam.gov/opp/86e6a2f4c5054d13894305d920d3b9e7/view"
       },
       {
-        "notice_id": "52fede8bdfda40708793d4f609b48d87",
+        "notice_id": "efd38b1809c94d20bf9b9b7ddcdd6778",
         "source": "SAM_GOV",
-        "notice_type": "Solicitation",
-        "title": "SEAPORT - Engineering, Logistics, and Project Management Services Support to Damage Control, Fire Protection and Detection, Recoverability, and Lithium-ion Battery Facility Systems and Equipment",
+        "notice_type": "Presolicitation",
+        "title": "Noun: INVERTER,POWER,STAT / NSN: 6130012668710HY / PN: 710340-01",
         "agency": "DEPT OF DEFENSE",
-        "naics_or_cpv": "541330",
-        "psc_code": "R425",
-        "solicitation_number": "N6449827R0009",
-        "set_aside": null,
-        "point_of_contact_email": "Tiffany.o.vu.civ@us.navy.mil",
+        "naics_or_cpv": "336413",
+        "psc_code": "6130",
+        "solicitation_number": "SPRTA1-27-R-0119",
+        "set_aside": "NONE",
+        "point_of_contact_email": "Jessie.payne@us.af.mil",
         "estimated_value_usd": null,
         "published_value_native": null,
         "published_currency": null,
-        "usaspending_historical_median_award_usd": 1701696956.72,
+        "usaspending_historical_median_award_usd": 9652500.0,
         "usaspending_award_count": 5,
-        "usaspending_top_incumbent": "JT4 LLC",
-        "deadline": "2026-12-14T21:00:00+00:00",
+        "usaspending_top_incumbent": "ROCKWELL COLLINS, INC.",
+        "deadline": "2026-11-25T22:00:00+00:00",
         "taa_required": true,
         "taa_compliant_under_proposed_origin": true,
-        "is_pre_solicitation_rfi_capture": false,
+        "is_pre_solicitation_rfi_capture": true,
         "incumbent_benchmark_usd": null,
         "our_landed_taa_unit_usd": null,
         "optimal_bid_usd": null,
         "projected_unit_margin_usd": null,
         "cost_collapse_vs_incumbent_pct": null,
         "pricing_status": "requires_caller_bom_and_incumbent_quote",
-        "rfi_spec_capture_brief": "",
-        "url": "https://sam.gov/opp/52fede8bdfda40708793d4f609b48d87/view"
+        "rfi_spec_capture_brief": "RFI_SPEC_CAPTURE(efd38b1809c94d20bf9b9b7ddcdd6778): Propose TAA-compliant MX modular assembly (48 CFR 25.4) (pending live BOM/quote calibration) with immutable origin & NIST/FIPS firmware provenance.",
+        "url": "https://sam.gov/opp/efd38b1809c94d20bf9b9b7ddcdd6778/view"
       },
       {
         "notice_id": "737146-2026",
         "source": "EU_TED",
         "notice_type": "cn-standard",
-        "title": "Italy \u2013 Construction work for buildings relating to health \u2013 OPERE PRINCIPALI LOTTO 1 ADEGUAMENTO P.O. SAN PAOLO DA EFFETTUARSI CON METODI E STRUMENTI BIM",
+        "title": "Italy – Construction work for buildings relating to health – OPERE PRINCIPALI LOTTO 1 ADEGUAMENTO P.O. SAN PAOLO DA EFFETTUARSI CON METODI E STRUMENTI BIM",
         "agency": "['ASST SANTI PAOLO E CARLO']",
         "naics_or_cpv": "45215100",
         "psc_code": null,
@@ -778,8 +689,8 @@
         "notice_id": "737149-2026",
         "source": "EU_TED",
         "notice_type": "cn-standard",
-        "title": "Poland \u2013 Forestry management services \u2013 Wykonywanie us\u0142ug z zakresu gospodarki le\u015bnej na terenie Nadle\u015bnictwa Tomasz\u00f3w w roku 2027",
-        "agency": "['Skarb Pa\u0144stwa Pa\u0144stwowe Gospodarstwo Le\u015bne Lasy Pa\u0144stwowe Nadle\u015bnictwo Tomasz\u00f3w']",
+        "title": "Poland – Forestry management services – Wykonywanie usług z zakresu gospodarki leśnej na terenie Nadleśnictwa Tomaszów w roku 2027",
+        "agency": "['Skarb Państwa Państwowe Gospodarstwo Leśne Lasy Państwowe Nadleśnictwo Tomaszów']",
         "naics_or_cpv": "77231000",
         "psc_code": null,
         "solicitation_number": null,
@@ -805,10 +716,70 @@
         "url": "https://ted.europa.eu/en/notice/-/detail/737149-2026"
       },
       {
+        "notice_id": "ec0949f3b73944509114fc4294de869f",
+        "source": "SAM_GOV",
+        "notice_type": "Solicitation",
+        "title": "CONVERTER, FREQUENCY",
+        "agency": "DEPT OF DEFENSE",
+        "naics_or_cpv": "336413",
+        "psc_code": "6130",
+        "solicitation_number": "SPRTA1-26-Q-0377",
+        "set_aside": "NONE",
+        "point_of_contact_email": "andre.hallmon@us.af.mil",
+        "estimated_value_usd": null,
+        "published_value_native": null,
+        "published_currency": null,
+        "usaspending_historical_median_award_usd": 9652500.0,
+        "usaspending_award_count": 5,
+        "usaspending_top_incumbent": "ROCKWELL COLLINS, INC.",
+        "deadline": "2026-07-13T19:30:00+00:00",
+        "taa_required": true,
+        "taa_compliant_under_proposed_origin": true,
+        "is_pre_solicitation_rfi_capture": false,
+        "incumbent_benchmark_usd": null,
+        "our_landed_taa_unit_usd": null,
+        "optimal_bid_usd": null,
+        "projected_unit_margin_usd": null,
+        "cost_collapse_vs_incumbent_pct": null,
+        "pricing_status": "requires_caller_bom_and_incumbent_quote",
+        "rfi_spec_capture_brief": "",
+        "url": "https://sam.gov/opp/ec0949f3b73944509114fc4294de869f/view"
+      },
+      {
+        "notice_id": "6a7ca8987d6649d7a1ae34f210a4b4cd",
+        "source": "SAM_GOV",
+        "notice_type": "Solicitation",
+        "title": "INVERTER,POWER,STAT / NSN: 6130012345865HY / PN: 458-50002-501",
+        "agency": "DEPT OF DEFENSE",
+        "naics_or_cpv": "336413",
+        "psc_code": "6130",
+        "solicitation_number": "SPRTA1-26-R-0039-0001",
+        "set_aside": "NONE",
+        "point_of_contact_email": "Jessie.payne@us.af.mil",
+        "estimated_value_usd": null,
+        "published_value_native": null,
+        "published_currency": null,
+        "usaspending_historical_median_award_usd": 9652500.0,
+        "usaspending_award_count": 5,
+        "usaspending_top_incumbent": "ROCKWELL COLLINS, INC.",
+        "deadline": "2026-11-30T22:00:00+00:00",
+        "taa_required": true,
+        "taa_compliant_under_proposed_origin": true,
+        "is_pre_solicitation_rfi_capture": false,
+        "incumbent_benchmark_usd": null,
+        "our_landed_taa_unit_usd": null,
+        "optimal_bid_usd": null,
+        "projected_unit_margin_usd": null,
+        "cost_collapse_vs_incumbent_pct": null,
+        "pricing_status": "requires_caller_bom_and_incumbent_quote",
+        "rfi_spec_capture_brief": "",
+        "url": "https://sam.gov/opp/6a7ca8987d6649d7a1ae34f210a4b4cd/view"
+      },
+      {
         "notice_id": "737156-2026",
         "source": "EU_TED",
         "notice_type": "cn-standard",
-        "title": "Germany \u2013 Structural works \u2013 Neubau Wasserwerk Wendlingen a.N., Tiefgr\u00fcndung - Baustelleneinrichtung - Rohbau - Asphalt-Belagsarbeiten",
+        "title": "Germany – Structural works – Neubau Wasserwerk Wendlingen a.N., Tiefgründung - Baustelleneinrichtung - Rohbau - Asphalt-Belagsarbeiten",
         "agency": "['Stadtverwaltung']",
         "naics_or_cpv": "45223200",
         "psc_code": null,
@@ -835,40 +806,10 @@
         "url": "https://ted.europa.eu/en/notice/-/detail/737156-2026"
       },
       {
-        "notice_id": "ce01da3ffa8a45d38f7cb45524108f55",
-        "source": "SAM_GOV",
-        "notice_type": "Solicitation",
-        "title": "Lift Truck",
-        "agency": "ENERGY, DEPARTMENT OF",
-        "naics_or_cpv": "3333",
-        "psc_code": "AJ12",
-        "solicitation_number": "SLAC_367782_LiftTruck",
-        "set_aside": null,
-        "point_of_contact_email": "kcoh@slac.stanford.edu",
-        "estimated_value_usd": null,
-        "published_value_native": null,
-        "published_currency": null,
-        "usaspending_historical_median_award_usd": 242000.0,
-        "usaspending_award_count": 1,
-        "usaspending_top_incumbent": "ACREE TECHNOLOGIES INCORPORATED",
-        "deadline": "2026-08-19T00:00:00+00:00",
-        "taa_required": true,
-        "taa_compliant_under_proposed_origin": true,
-        "is_pre_solicitation_rfi_capture": false,
-        "incumbent_benchmark_usd": null,
-        "our_landed_taa_unit_usd": null,
-        "optimal_bid_usd": null,
-        "projected_unit_margin_usd": null,
-        "cost_collapse_vs_incumbent_pct": null,
-        "pricing_status": "requires_caller_bom_and_incumbent_quote",
-        "rfi_spec_capture_brief": "",
-        "url": "https://sam.gov/opp/ce01da3ffa8a45d38f7cb45524108f55/view"
-      },
-      {
         "notice_id": "737152-2026",
         "source": "EU_TED",
         "notice_type": "can-standard",
-        "title": "France \u2013 Technical assistance services \u2013 La commune a besoin d'un Assistant \u00e0 Ma\u00eetrise d'ouvrage pour = appel d'offres illuminations de fin d'ann\u00e9e 2027 2028 2029 2030 - Constituer le DCE - partie technique- - Faire l'an",
+        "title": "France – Technical assistance services – La commune a besoin d'un Assistant à Maîtrise d'ouvrage pour = appel d'offres illuminations de fin d'année 2027 2028 2029 2030 - Constituer le DCE - partie technique- - Faire l'an",
         "agency": "['Mairie de Saint-Victoret']",
         "naics_or_cpv": "71356200",
         "psc_code": null,
@@ -893,6 +834,66 @@
         "pricing_status": "requires_caller_bom_and_incumbent_quote",
         "rfi_spec_capture_brief": "",
         "url": "https://ted.europa.eu/en/notice/-/detail/737152-2026"
+      },
+      {
+        "notice_id": "04a6af84eb2e4c45beddc918ae542775",
+        "source": "SAM_GOV",
+        "notice_type": "Solicitation",
+        "title": "INVERTER,POWER,STAT / NSN: 6130012345865HY / PN: 458-50002-501",
+        "agency": "DEPT OF DEFENSE",
+        "naics_or_cpv": "",
+        "psc_code": null,
+        "solicitation_number": "SPRTA1-26-R-0039-0002",
+        "set_aside": null,
+        "point_of_contact_email": null,
+        "estimated_value_usd": null,
+        "published_value_native": null,
+        "published_currency": null,
+        "usaspending_historical_median_award_usd": null,
+        "usaspending_award_count": null,
+        "usaspending_top_incumbent": null,
+        "deadline": "2026-12-31T22:00:00+00:00",
+        "taa_required": true,
+        "taa_compliant_under_proposed_origin": true,
+        "is_pre_solicitation_rfi_capture": false,
+        "incumbent_benchmark_usd": null,
+        "our_landed_taa_unit_usd": null,
+        "optimal_bid_usd": null,
+        "projected_unit_margin_usd": null,
+        "cost_collapse_vs_incumbent_pct": null,
+        "pricing_status": "requires_caller_bom_and_incumbent_quote",
+        "rfi_spec_capture_brief": "",
+        "url": "https://sam.gov/opp/04a6af84eb2e4c45beddc918ae542775/view"
+      },
+      {
+        "notice_id": "89f15518ac0647fab53452c9853abbaa",
+        "source": "SAM_GOV",
+        "notice_type": "Solicitation",
+        "title": "SFLC Yard: Router, Cables, and Comms Module",
+        "agency": "US Federal Agency",
+        "naics_or_cpv": "",
+        "psc_code": null,
+        "solicitation_number": "70ZU0327P60015Y00",
+        "set_aside": null,
+        "point_of_contact_email": null,
+        "estimated_value_usd": null,
+        "published_value_native": null,
+        "published_currency": null,
+        "usaspending_historical_median_award_usd": null,
+        "usaspending_award_count": null,
+        "usaspending_top_incumbent": null,
+        "deadline": "2026-12-04T12:00:00+00:00",
+        "taa_required": true,
+        "taa_compliant_under_proposed_origin": true,
+        "is_pre_solicitation_rfi_capture": false,
+        "incumbent_benchmark_usd": null,
+        "our_landed_taa_unit_usd": null,
+        "optimal_bid_usd": null,
+        "projected_unit_margin_usd": null,
+        "cost_collapse_vs_incumbent_pct": null,
+        "pricing_status": "requires_caller_bom_and_incumbent_quote",
+        "rfi_spec_capture_brief": "",
+        "url": "https://sam.gov/opp/89f15518ac0647fab53452c9853abbaa/view"
       }
     ],
     "hard_gate_required_for_bid_submission": "G-39",
@@ -901,7 +902,7 @@
       "FAR Part 10 (Market Research / Sources Sought)",
       "USASpending API v2"
     ],
-    "proof_sha256": "1ab63d98e83e0820004b429fdb35cdd2ea51df743794a5711ac2c99d10507b7c"
+    "proof_sha256": "f992c5de3f5f1893e080b6bd67ce83db8243f43be52ca2b8d58cb7bc12c789b9"
   },
   "stage4_loper_bright_corridor": {
     "ok": true,
@@ -930,7 +931,7 @@
           "19_USC_2411_USTR_SECTION_301"
         ],
         "statutory_citations": [
-          "19 U.S.C. \u00a7 2411 (USTR Section 301 Action)"
+          "19 U.S.C. § 2411 (USTR Section 301 Action)"
         ],
         "html_url": "https://www.federalregister.gov/documents/2026/07/20/2026-14542/notice-of-action-brazils-acts-policies-and-practices-related-to-digital-trade-and-electronic-payment"
       },
@@ -955,7 +956,7 @@
           "19_USC_2411_USTR_SECTION_301"
         ],
         "statutory_citations": [
-          "19 U.S.C. \u00a7 2411 (USTR Section 301 Action)"
+          "19 U.S.C. § 2411 (USTR Section 301 Action)"
         ],
         "html_url": "https://www.federalregister.gov/documents/2026/06/04/2026-11158/notice-of-determination-and-request-for-comments-concerning-action-pursuant-to-section-301-brazils"
       },
@@ -980,7 +981,7 @@
           "19_USC_2411_USTR_SECTION_301"
         ],
         "statutory_citations": [
-          "19 U.S.C. \u00a7 2411 (USTR Section 301 Action)"
+          "19 U.S.C. § 2411 (USTR Section 301 Action)"
         ],
         "html_url": "https://www.federalregister.gov/documents/2026/11/30/2026-24231/request-for-comments-concerning-proposed-modification-of-section-301-action-on-brazils-acts-policies"
       },
@@ -1005,7 +1006,7 @@
           "19_USC_2411_USTR_SECTION_301"
         ],
         "statutory_citations": [
-          "19 U.S.C. \u00a7 2411 (USTR Section 301 Action)"
+          "19 U.S.C. § 2411 (USTR Section 301 Action)"
         ],
         "html_url": "https://www.federalregister.gov/documents/2026/09/02/2026-17925/notice-of-conforming-amendments-to-product-exclusions-chinas-acts-policies-and-practices-related-to"
       },
@@ -1030,7 +1031,7 @@
           "19_USC_2411_USTR_SECTION_301"
         ],
         "statutory_citations": [
-          "19 U.S.C. \u00a7 2411 (USTR Section 301 Action)"
+          "19 U.S.C. § 2411 (USTR Section 301 Action)"
         ],
         "html_url": "https://www.federalregister.gov/documents/2026/10/07/2026-20511/notice-of-conforming-amendment-to-product-exclusion-chinas-acts-policies-and-practices-related-to"
       },
@@ -1320,37 +1321,55 @@
     ],
     "citations": [
       "Loper Bright Enterprises v. Raimondo, 603 U.S. 369 (2024)",
-      "28 U.S.C. \u00a7 1581 (US Court of International Trade Jurisdiction)",
-      "19 U.S.C. \u00a7 81a & 19 CFR \u00a7 146.65 (US FTZ)"
+      "28 U.S.C. § 1581 (US Court of International Trade Jurisdiction)",
+      "19 U.S.C. § 81a & 19 CFR § 146.65 (US FTZ)"
     ],
     "proof_sha256": "788af6f44ff3447722a0c68a7b72dbcf5e65c327eeec33f6a8529c15319a52c3"
   },
   "bazaar_composed": {},
   "clearing_offers": {
     "tariff_xray_x402": {
-      "name": "Z3 Tariff-Tree & Drawback Inverter (Per-SKU / Entry Proof)",
+      "name": "Z3 Customs Tariff-Tree Inverter, 19 U.S.C. 1313(j)(2) Drawback Matcher & FTZ/WTO-Art8 Decoupler",
       "rail": "Base Mainnet USDC (eip155:8453) x402",
       "price_usd": 0.25,
       "pay_to": "0x3A12566500467fa34987BB54791E450680Aa4d7B",
-      "url": "https://bazaar.fastmesh.dev/card/z3_hts_tariff_drawback_inverter_live"
+      "url": "https://bazaar.fastmesh.dev/card/z3_hts_tariff_drawback_inverter_live",
+      "x402_mcp_url": "https://bazaar.fastmesh.dev/x402/cards/z3_hts_tariff_drawback_inverter_live/mcp"
     },
     "taa_rfi_arbitrage_x402": {
-      "name": "TAA Pre-Solicitation RFI Spec-Capture & Bid Cliff Compiler",
+      "name": "Cross-Border TAA Procurement, Pre-Solicitation SAM.gov RFI Capture & EU TED Bid-Cliff Engine",
       "rail": "Base Mainnet USDC (eip155:8453) x402",
       "price_usd": 0.5,
       "pay_to": "0x3A12566500467fa34987BB54791E450680Aa4d7B",
-      "url": "https://bazaar.fastmesh.dev/card/crossborder_rfi_taa_arbitrage_fleet_live"
+      "url": "https://bazaar.fastmesh.dev/card/crossborder_rfi_taa_arbitrage_fleet_live",
+      "x402_mcp_url": "https://bazaar.fastmesh.dev/x402/cards/crossborder_rfi_taa_arbitrage_fleet_live/mcp"
+    },
+    "drawback_recovery_pack": {
+      "name": "RAF-36 V2-OP-08 TaxCredit-Anything R&D & Drawback Pack ($650 Flat Fee)",
+      "rail": "Creem Merchant-of-Record (Live)",
+      "price_usd": 650.0,
+      "creem_checkout_url": "https://www.creem.io/product/prod_1AySzLcSS153wW0AF8tqIN"
     },
     "contingent_drawback_split": {
       "name": "19 U.S.C. 1313(j)(2) Drawback Recovery Contingency Clearing",
-      "rail": "25% Contingency Split on Settled US Treasury Refund ($0 Upfront; via Licensed Broker G-38)",
+      "rail": "Configurable Contingency Split on Settled US Treasury Refund ($0 Upfront; via Licensed Broker G-38)",
       "contingency_bps": 2500
     },
     "corridor_enterprise_retainer": {
-      "name": "Sovereign FTZ / USMCA / TAA Corridor Turnkey Structuring",
-      "rail": "Creem Merchant-of-Record / Enterprise Invoice",
-      "creem_checkout_url": "https://www.creem.io/product/prod_Tg3mwBcmtAL6Rh5WNZVlA"
+      "name": "FastMesh Arbitrage-AnyJurisdiction — Sovereign Sovereign-Seam Enterprise ($1,495)",
+      "rail": "Creem Merchant-of-Record (Live)",
+      "price_usd": 1495.0,
+      "creem_checkout_url": "https://www.creem.io/product/prod_1cDTrmoUWr9YfVzLLLhZjD"
+    },
+    "ftz_syndicate_monopsony": {
+      "name": "FastMesh Unionize-AnyDemand — Sovereign Monopsony Enterprise ($1,495)",
+      "rail": "Creem Merchant-of-Record (Live)",
+      "price_usd": 1495.0,
+      "creem_checkout_url": "https://www.creem.io/product/prod_6GldoC4Con1vRWL4yx2ofr"
+    },
+    "public_exchange_url": {
+      "url": "https://tariff.fastmesh.dev"
     }
   },
-  "packet_sha256": "60cfce4208fea72bf70f3bf4e78958ed7d571b1f03d5a0dfb277285ee60a3307"
+  "packet_sha256": "91d7d22e2fa2fdbc5c7a8ca37358c60b6803525d80fcf6a89cad76a8e58311fb"
 }

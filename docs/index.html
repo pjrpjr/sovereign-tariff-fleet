@@ -1,83 +1,597 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="zh-CN">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Sovereign Tariff Fleet — Formal Customs, Drawback &amp; TAA Procurement Arbitrage</title>
-<meta name="description" content="Z3 formal tariff-tree inverter, 19 U.S.C. 1313(j)(2) duty drawback clearinghouse, US FTZ analyzer, and TAA pre-solicitation SAM.gov RFI arbitrage MCP.">
+<title>Sovereign Tariff Fleet v3.0 — 全球关税冤大头照妖镜 × 4-Blade Sovereignty Exchange</title>
+<meta name="description" content="Live 4-Blade Z3 Tariff & Sovereignty Exchange: 19 U.S.C. 1313(j)(2) Cross-Entity Drawback Dark Pool, SAM.gov TAA RFI Spec-Capture, Loper Bright CBP CROSS/CIT Terminal, and US FTZ Syndicate Reverse-Auction.">
 <style>
-:root{--bg:#FBFBF8;--card:#F3F3EF;--ink:#10110F;--muted:#52544E;--accent:#118453;--line:#E2E2DA}
+:root{--bg:#090d10;--panel:#10171d;--card:#141e26;--ink:#e9f1f4;--muted:#8ea3b0;--accent:#19c37d;--accent2:#38bdf8;--warn:#f59e0b;--danger:#ef4444;--line:#22313c;--mono:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
-.wrap{max-width:960px;margin:0 auto;padding:48px 24px 64px}
-header{border-bottom:1px solid var(--line);padding-bottom:28px;margin-bottom:32px}
-.tag{display:inline-block;padding:4px 10px;border:1px solid var(--accent);color:var(--accent);font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;border-radius:4px}
-h1{font-size:36px;line-height:1.18;margin:14px 0 12px;letter-spacing:-.02em}
-.lead{font-size:18px;color:var(--muted);max-width:740px;margin:0 0 22px}
-.actions{display:flex;flex-wrap:wrap;gap:12px}
-.btn{display:inline-block;padding:11px 18px;border-radius:6px;text-decoration:none;font-weight:600;font-size:14px;border:1px solid var(--ink);color:var(--ink)}
-.btn.primary{background:var(--accent);border-color:var(--accent);color:#FBFBF8}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:16px;margin:28px 0 36px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:18px}
-.card h3{margin:0 0 8px;font-size:16px}
-.card p{margin:0;color:var(--muted);font-size:14px}
-pre{background:#10110F;color:#FBFBF8;padding:16px 18px;border-radius:8px;overflow:auto;font-size:13px;line-height:1.5}
-.panel{border:1px solid var(--line);border-radius:8px;padding:20px;background:var(--card);margin-top:24px}
-footer{margin-top:48px;padding-top:20px;border-top:1px solid var(--line);font-size:13px;color:var(--muted);display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px}
-a{color:var(--accent)}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+a{color:var(--accent2);text-decoration:none}
+a:hover{text-decoration:underline}
+.wrap{max-width:1180px;margin:0 auto;padding:24px 18px 56px}
+.top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:16px;padding-bottom:18px;border-bottom:1px solid var(--line)}
+.badge{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;border:1px solid var(--accent);color:var(--accent);font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--warn);display:inline-block}
+.dot.ok{background:var(--accent)}
+.dot.err{background:var(--danger)}
+h1{font-size:26px;line-height:1.22;margin:10px 0 8px;letter-spacing:-.02em}
+.sub{color:var(--muted);max-width:820px;margin:0 0 14px;font-size:13.5px}
+.actions{display:flex;flex-wrap:wrap;gap:8px}
+.btn{display:inline-flex;align-items:center;gap:6px;padding:8px 13px;border-radius:6px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:12.5px;font-weight:600;cursor:pointer}
+.btn:hover{border-color:var(--accent2);text-decoration:none}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#04140d}
+.btn.primary:hover{filter:brightness(1.06)}
+.btn.sm{padding:5px 10px;font-size:12px}
+.api-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:14px;padding:10px 12px;background:var(--panel);border:1px solid var(--line);border-radius:8px;font-size:12px}
+.api-bar input{flex:1;min-width:240px;background:#0a1014;border:1px solid var(--line);color:var(--ink);padding:6px 9px;border-radius:5px;font-family:var(--mono);font-size:12px}
+.status-strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin:16px 0}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:11px 13px}
+.kpi .k{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.kpi .v{font-size:15px;font-weight:700;margin-top:3px;font-family:var(--mono);word-break:break-word}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin:18px 0 14px;border-bottom:1px solid var(--line);padding-bottom:10px}
+.tab{padding:8px 13px;border-radius:6px;border:1px solid var(--line);background:var(--panel);color:var(--muted);cursor:pointer;font-size:12.5px;font-weight:600}
+.tab.active{background:rgba(25,195,125,.14);border-color:var(--accent);color:var(--ink)}
+.pane{display:none}
+.pane.active{display:block}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:16px;margin-bottom:14px}
+.box h2{margin:0 0 8px;font-size:16px}
+.box h3{margin:0 0 8px;font-size:14px;color:var(--accent2)}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;align-items:flex-end}
+.field{display:flex;flex-direction:column;gap:4px;flex:1;min-width:130px}
+.field label{font-size:11.5px;color:var(--muted)}
+.field input,.field select,.field textarea{background:#0a1014;border:1px solid var(--line);color:var(--ink);padding:7px 9px;border-radius:5px;font-size:12.5px;font-family:var(--mono)}
+.field textarea{min-height:68px;resize:vertical}
+.pills{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.pill{padding:3px 9px;border-radius:999px;background:var(--card);border:1px solid var(--line);color:var(--muted);font-size:11.5px;cursor:pointer;font-family:var(--mono)}
+.pill:hover{border-color:var(--accent);color:var(--ink)}
+table{width:100%;border-collapse:collapse;font-size:12px;margin-top:8px}
+th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--muted);font-weight:600;font-size:11px;text-transform:uppercase}
+pre{background:#070a0d;border:1px solid var(--line);color:#cfe4ee;padding:12px;border-radius:6px;overflow:auto;max-height:360px;font:12px/1.45 var(--mono);margin:8px 0 0}
+.muted{color:var(--muted);font-size:12px}
+.ok-txt{color:var(--accent)}
+.warn-txt{color:var(--warn)}
+.err-txt{color:var(--danger)}
+.tbl-wrap{overflow-x:auto}
+footer{margin-top:36px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:12px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px}
 </style>
 </head>
 <body>
 <main class="wrap">
-  <header>
-    <span class="tag">Formal Customs &amp; Procurement Arbitrage</span>
-    <h1>Invert Any Tariff Tree. Unlock Statutory Drawback &amp; TAA RFIs.</h1>
-    <p class="lead">Sovereign Tariff Fleet v2.0 turns live USITC HTS/Ch.99 schedules, 19 CFR statutory rules, SEC EDGAR XBRL disclosures, SAM.gov Detail + USASpending benchmarks, and EU TED v3 tenders into symbolic Z3 SMT proofs with zero synthetic fallback numbers.</p>
-    <div class="actions">
-      <a class="btn primary" href="https://bazaar.fastmesh.dev/card/z3_hts_tariff_drawback_inverter_live">Invoke Z3 Tariff &amp; Drawback ($0.25 x402)</a>
-      <a class="btn" href="https://bazaar.fastmesh.dev/card/crossborder_rfi_taa_arbitrage_fleet_live">Invoke TAA RFI Arbitrage ($0.50 x402)</a>
-      <a class="btn" href="https://www.creem.io/product/prod_Tg3mwBcmtAL6Rh5WNZVlA">Enterprise Corridor Clearing</a>
-      <a class="btn" href="https://github.com/pjrpjr/sovereign-tariff-fleet">GitHub Source (MIT)</a>
+  <header class="top">
+    <div>
+      <span class="badge"><span id="healthDot" class="dot"></span> Sovereign Tariff Fleet v3.0 · Live 4-Blade Exchange</span>
+      <h1>全球关税冤大头照妖镜 × 4-Blade Sovereignty Exchange</h1>
+      <p class="sub">19 U.S.C. § 1313(j)(2) 陌生人退税对敲暗池 · SAM.gov 政采 RFI 预埋与 SDVOSB 主包借壳 · Post-<em>Loper Bright</em> CBP CROSS / CIT 债权终端 · 美国 FTZ (19 U.S.C. § 81a) 辛迪加反向竞标大厅。100% 实时官方 .gov / Z3 符号证明，零虚构数字。</p>
+      <div class="actions">
+        <a class="btn primary" href="https://bazaar.fastmesh.dev/card/z3_hts_tariff_drawback_inverter_live" target="_blank" rel="noopener">Z3 Tariff &amp; Drawback ($0.25 x402)</a>
+        <a class="btn" href="https://bazaar.fastmesh.dev/card/crossborder_rfi_taa_arbitrage_fleet_live" target="_blank" rel="noopener">TAA RFI Arbitrage ($0.50 x402)</a>
+        <a class="btn" href="https://www.creem.io/product/prod_1AySzLcSS153wW0AF8tqIN" target="_blank" rel="noopener">Drawback Pack ($650 Creem)</a>
+        <a class="btn" href="https://www.creem.io/product/prod_6GldoC4Con1vRWL4yx2ofr" target="_blank" rel="noopener">FTZ Syndicate ($1,495 Creem)</a>
+        <a class="btn" href="https://github.com/pjrpjr/sovereign-tariff-fleet" target="_blank" rel="noopener">GitHub (MIT)</a>
+        <a class="btn" href="./llms.txt" target="_blank" rel="noopener">llms.txt / MCP</a>
+      </div>
     </div>
   </header>
 
-  <section class="grid">
-    <article class="card">
-      <h3>1. Substitution Drawback</h3>
-      <p>Verifies 19 U.S.C. 1313(j)(2) 8-digit HTS matches, 5-year windows, 19 CFR 190.33 possession/waiver chains, and 99% lesser-of-two recovery while strictly filtering AD/CVD and Sec. 232 exclusions.</p>
-    </article>
-    <article class="card">
-      <h3>2. Z3 Origin &amp; FTZ Split</h3>
-      <p>Solves BOM tariff shifts, RVC thresholds, US FTZ inverted tariffs (19 CFR 146.65 PF guarded), and WTO Art. 8(1)(c) hardware-intelligence decoupling with CBP AI substance checks.</p>
-    </article>
-    <article class="card">
-      <h3>3. TAA RFI Spec-Capture</h3>
-      <p>Scans active SAM.gov Sources Sought RFIs and EU TED notices, validates 48 CFR 25.4 TAA eligibility, and compiles FAR-15 optimal bid-cliff margin profiles.</p>
-    </article>
-    <article class="card">
-      <h3>4. Loper Bright &amp; Corridor</h3>
-      <p>Classifies Federal Register Section 301 and CBP rulemaking windows via statutory agency/CFR metadata paired with SEC EDGAR XBRL filers and USITC/Z3 corridor rates.</p>
-    </article>
+  <section class="api-bar">
+    <strong>Live Public Exchange API:</strong>
+    <input id="apiBase" type="url" value="" placeholder="https://exchange-api-url">
+    <button class="btn sm" id="btnCheckHealth">Refresh /health</button>
+    <span id="healthText" class="muted">Connecting to live backend...</span>
   </section>
 
-  <section>
-    <h2>Instant CLI &amp; Zero-Auth MCP Setup</h2>
-    <pre><code>pip install "git+https://github.com/pjrpjr/sovereign-tariff-fleet.git"
-tariff-xray 8507.60
-
-# Or connect directly over remote Streamable HTTP MCP (Base Mainnet USDC x402):
-# https://bazaar.fastmesh.dev/x402/cards/z3_hts_tariff_drawback_inverter_live/mcp</code></pre>
+  <section class="status-strip" id="kpiStrip">
+    <div class="kpi"><div class="k">Version &amp; Solver</div><div class="v" id="kpiVer">—</div></div>
+    <div class="kpi"><div class="k">Blade 1 · Orderbook</div><div class="v" id="kpiB1">—</div></div>
+    <div class="kpi"><div class="k">Blade 2 · GovCon RFI</div><div class="v" id="kpiB2">—</div></div>
+    <div class="kpi"><div class="k">Blade 3 · CROSS / CIT</div><div class="v" id="kpiB3">—</div></div>
+    <div class="kpi"><div class="k">Blade 4 · FTZ Auctions</div><div class="v" id="kpiB4">—</div></div>
   </section>
 
-  <section class="panel">
-    <h2>Analytical Compliance Boundary</h2>
-    <p>All calculations output verbatim statutory citations (19 CFR Parts 146/190, 48 CFR Subpart 25.4, WTO Customs Valuation Agreement Art. 8) for review by licensed customs brokers and trade counsel. No sham transshipment or UPL representation.</p>
+  <nav class="tabs" role="tablist">
+    <button class="tab active" data-tab="xray">0 · 照妖镜 X-Ray</button>
+    <button class="tab" data-tab="blade1">1 · 1313(j)(2) 对敲暗池</button>
+    <button class="tab" data-tab="blade2">2 · 政采 RFI 预埋</button>
+    <button class="tab" data-tab="blade3">3 · Loper Bright / CIT</button>
+    <button class="tab" data-tab="blade4">4 · FTZ 辛迪加竞标</button>
+    <button class="tab" data-tab="clearing">5 · 零牌照清算 &amp; MCP</button>
+  </nav>
+
+  <!-- TAB 0: X-RAY -->
+  <section class="pane active" id="pane-xray">
+    <div class="box">
+      <h2>全球关税冤大头照妖镜 (Live USITC HTS + Ch.99 Notes + Z3 Frontier)</h2>
+      <div class="pills">
+        <span class="pill" data-xray="8507.60">8507.60 锂电池</span>
+        <span class="pill" data-xray="8541.43">8541.43 光伏组件</span>
+        <span class="pill" data-xray="8708.29">8708.29 汽车车身件</span>
+        <span class="pill" data-xray="8471.50">8471.50 服务器</span>
+        <span class="pill" data-xray="8504.40">8504.40 逆变器</span>
+        <span class="pill" data-xray="8517.62">8517.62 路由器</span>
+      </div>
+      <div class="row">
+        <div class="field"><label>HTS Code or Keyword</label><input id="xrayHts" value="8507.60"></div>
+        <div class="field"><label>Candidate Assembly Hub (ISO-2)</label><input id="xrayHub" value="MX"></div>
+        <button class="btn primary" id="btnRunXray">Run Live Z3 X-Ray</button>
+      </div>
+      <div id="xraySummary" class="muted">Enter any US HTS code to inspect live USITC MFN, Chapter 99 Section 301/232 surcharges, 1313(j)(2) drawback basis points, and best lawful FTA corridor.</div>
+      <pre id="xrayJson" hidden></pre>
+    </div>
+  </section>
+
+  <!-- TAB 1: BLADE 1 -->
+  <section class="pane" id="pane-blade1">
+    <div class="grid2">
+      <div class="box">
+        <h3>Live US Census Bilateral 1313(j)(2) Liquidity Pool</h3>
+        <div class="row">
+          <div class="field"><label>6/8-Digit HTS</label><input id="liqHts" value="8507.60"></div>
+          <button class="btn primary" id="btnLiq">Query Live Census Pool</button>
+        </div>
+        <div id="liqOut" class="muted">Real US Census monthly/YTD CN imports vs non-USMCA exports (excluding CA/MX per 19 U.S.C. § 1313(j)(4)).</div>
+        <pre id="liqJson" hidden></pre>
+      </div>
+      <div class="box">
+        <h3>Full-Market SEC EDGAR Tariff-Bleed &amp; Refund Leaderboard</h3>
+        <div class="row">
+          <button class="btn primary" id="btnSecBoard">Load Live SEC 10-K/10-Q Filers</button>
+        </div>
+        <div id="secBoardOut" class="tbl-wrap muted">Ranked real SEC EDGAR XBRL filers mentioning Section 301 / duty drawback / IEEPA / tariff refunds.</div>
+      </div>
+    </div>
+
+    <div class="grid2">
+      <div class="box">
+        <h3>Submit Real Party A (Import) or Party B (Export) Lot</h3>
+        <div class="row">
+          <div class="field">
+            <label>Side</label>
+            <select id="lotSide">
+              <option value="import">Party A — Taxed Import Lot (CBP 7501)</option>
+              <option value="export">Party B — Unused Export Lot (1313(j)(2))</option>
+            </select>
+          </div>
+          <div class="field"><label>HTS-8 / HTS-10</label><input id="lotHts" value="8507.60.00"></div>
+        </div>
+        <div class="row">
+          <div class="field"><label>Entity / Entry Ref</label><input id="lotRef" placeholder="e.g. IMP-2025-ACME-01"></div>
+          <div class="field"><label>Date (YYYY-MM-DD)</label><input id="lotDate" value="2025-06-15"></div>
+          <div class="field"><label>Quantity (Units)</label><input id="lotQty" type="number" min="1" value="100"></div>
+        </div>
+        <div class="row">
+          <div class="field"><label>Unit Value or Duty USD (Real)</label><input id="lotDuty" type="number" step="0.01" placeholder="Required real USD"></div>
+          <div class="field"><label>Sec.301 Paid / Hyp. Unit Duty USD</label><input id="lotSec301" type="number" step="0.01" placeholder="Real USD"></div>
+          <div class="field"><label>Dest / Origin ISO-2</label><input id="lotIso" value="DE"></div>
+        </div>
+        <div class="row">
+          <button class="btn primary" id="btnSubmitLot">Submit Lot to Live Orderbook</button>
+          <button class="btn" id="btnLoadBook">Refresh Orderbook</button>
+          <button class="btn" id="btnRunMatch">Run Z3 1313(j)(2) Match</button>
+        </div>
+        <div id="lotMsg" class="muted">Zero fake lots: every orderbook lot is persisted in SQLite and verified by Z3 against 5-year anniversary, USMCA 1313(j)(4), Sec.232 exclusion, and 99% lesser-of-two cap.</div>
+      </div>
+      <div class="box">
+        <h3>Live Orderbook &amp; Z3 Match Clearing Dossier</h3>
+        <pre id="bookJson">Click "Refresh Orderbook" or "Run Z3 1313(j)(2) Match" to inspect live state.</pre>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 2: BLADE 2 -->
+  <section class="pane" id="pane-blade2">
+    <div class="box">
+      <h2>SAM.gov Pre-Solicitation RFI Spec-Capture &amp; SDVOSB/HUBZone Prime Teaming</h2>
+      <div class="row">
+        <div class="field"><label>SAM.gov Hardware / NAICS Keyword</label><input id="govQ" value="inverter OR battery OR sensor OR router"></div>
+        <button class="btn primary" id="btnGovScan">Scan Live SAM.gov + USASpending Primes</button>
+      </div>
+      <div id="govOut" class="tbl-wrap muted">Pulls live active SAM.gov Sources Sought / Presolicitation notices, SOW metadata, CO emails, and USASpending.gov incumbent SDVOSB/HUBZone prime partners (bypassing G-39 UEI/CAGE wall via back-to-back FAR 52.219-14 teaming).</div>
+    </div>
+    <div class="box">
+      <h3>Compile CO-Ready TAA RFI Technical Capability Packet</h3>
+      <div class="row">
+        <div class="field"><label>SAM Notice ID</label><input id="rfiNoticeId" placeholder="Paste live notice_id from table above"></div>
+        <div class="field"><label>HTS Code</label><input id="rfiHts" value="8504.40.95"></div>
+        <div class="field"><label>TAA Hub (ISO-2)</label><input id="rfiHub" value="MX"></div>
+        <div class="field"><label>Optional Real BOM Cost USD</label><input id="rfiBom" type="number" step="0.01" placeholder="Leave blank for null"></div>
+        <button class="btn primary" id="btnRfiDraft">Compile CO-Ready RFI Packet</button>
+      </div>
+      <pre id="rfiJson" hidden></pre>
+    </div>
+  </section>
+
+  <!-- TAB 3: BLADE 3 -->
+  <section class="pane" id="pane-blade3">
+    <div class="box">
+      <h2>Post-<em>Loper Bright</em> CBP CROSS Revocation &amp; CIT 28 U.S.C. § 1581(i) Catalyst Terminal</h2>
+      <div class="row">
+        <div class="field"><label>HTS Code or Statutory Keyword</label><input id="citHts" value="8507.60"></div>
+        <button class="btn primary" id="btnCitScan">Query Live CBP CROSS + CIT + FedReg</button>
+      </div>
+      <div id="citOut" class="muted">Real CBP CROSS HQ/NY rulings &amp; 19 U.S.C. § 1625(c) proposed revocations + US Court of International Trade dockets/opinions + Federal Register statutory notices. Zero keyword-adder theater or fabricated claim payouts.</div>
+      <pre id="citJson" hidden></pre>
+    </div>
+  </section>
+
+  <!-- TAB 4: BLADE 4 -->
+  <section class="pane" id="pane-blade4">
+    <div class="grid2">
+      <div class="box">
+        <h3>Live Official US FTZ Board Grantee Directory</h3>
+        <div class="row">
+          <div class="field"><label>Filter by State (optional, e.g. TX, CA)</label><input id="ftzState" placeholder="All states"></div>
+          <button class="btn primary" id="btnFtzZones">Load Official US FTZ Zones</button>
+        </div>
+        <div id="ftzZonesOut" class="tbl-wrap muted">Official US Foreign-Trade Zones Board directory (19 U.S.C. § 81a / 19 CFR § 146.65).</div>
+      </div>
+      <div class="box">
+        <h3>Z3 Live FTZ Inverted-Tariff Discovery</h3>
+        <div class="row">
+          <div class="field"><label>Finished HTS</label><input id="ftzFin" value="8708.29.15"></div>
+          <div class="field"><label>Component HTS (comma-separated)</label><input id="ftzComps" value="8507.60.00,8504.40.95"></div>
+          <button class="btn primary" id="btnFtzSolve">Run Z3 FTZ NPF/PF Proof</button>
+        </div>
+        <pre id="ftzSolveJson" hidden></pre>
+      </div>
+    </div>
+
+    <div class="grid2">
+      <div class="box">
+        <h3>Corridor Reverse-Auction — Submit FTZ / Mexico / EU Operator Bid</h3>
+        <div class="row">
+          <div class="field"><label>Auction / RFP ID</label><input id="bidAuctionId" placeholder="Leave blank for active cohort"></div>
+          <div class="field"><label>Corridor / Zone Name</label><input id="bidZone" placeholder="e.g. FTZ-068 El Paso / Monterrey MX"></div>
+        </div>
+        <div class="row">
+          <div class="field"><label>Jurisdiction ISO-2</label><input id="bidIso" value="US_FTZ"></div>
+          <div class="field"><label>Unit Handling Fee USD</label><input id="bidFee" type="number" step="0.01" placeholder="Real operator quote"></div>
+          <div class="field"><label>Turnaround Days</label><input id="bidDays" type="number" min="1" value="14"></div>
+        </div>
+        <div class="row">
+          <div class="field"><label>Operator Contact Email / Ref</label><input id="bidContact" placeholder="operator@zone.org"></div>
+          <button class="btn primary" id="btnSubmitBid">Submit Live Corridor Bid</button>
+          <button class="btn" id="btnLoadAuctions">Refresh Auctions</button>
+        </div>
+        <div id="bidMsg" class="muted">Z3 Pareto ranking across competing FTZ/USMCA/EU corridors on real landed duty + fee + turnaround.</div>
+      </div>
+      <div class="box">
+        <h3>Live Syndicate Reverse-Auction Ledger</h3>
+        <pre id="auctionsJson">Click "Refresh Auctions" to inspect active FTZ/corridor RFPs and bids.</pre>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 5: CLEARING & MCP -->
+  <section class="pane" id="pane-clearing">
+    <div class="grid2">
+      <div class="box">
+        <h3>Zero-License Clearing / Broker / SDVOSB Teaming Intake</h3>
+        <div class="row">
+          <div class="field">
+            <label>Track</label>
+            <select id="clrTrack">
+              <option value="broker_drawback_referral">1313(j)(2) Drawback — Licensed Broker Clearing ($650 / 25% Contingency)</option>
+              <option value="sdvosb_prime_teaming">SAM.gov TAA — SDVOSB/HUBZone Prime Teaming</option>
+              <option value="loper_bright_counsel_intake">Loper Bright / CIT 1581(i) — Trade Counsel Co-Origination</option>
+              <option value="ftz_corridor_rfp_intake">US FTZ / Allied Corridor — Reverse-Auction Intake ($1,495)</option>
+              <option value="enterprise_checkout">Enterprise Sovereign Corridor Turnkey ($1,495 Creem)</option>
+            </select>
+          </div>
+          <div class="field"><label>Organization / Entity Name</label><input id="clrOrg" placeholder="Company or Broker Firm"></div>
+        </div>
+        <div class="row">
+          <div class="field"><label>Contact Email</label><input id="clrEmail" type="email" placeholder="counsel@company.com"></div>
+          <div class="field"><label>Target HTS / Notice ID</label><input id="clrRef" placeholder="8507.60 / SAM notice"></div>
+        </div>
+        <div class="row">
+          <div class="field"><label>Notes / Real Lot or BOM Summary</label><textarea id="clrNotes" placeholder="Describe real CBP 7501 lots, BOM, or teaming terms (no sensitive secrets)."></textarea></div>
+        </div>
+        <button class="btn primary" id="btnClearing">Generate Signed SHA-256 Clearing Intake &amp; Payment Links</button>
+        <pre id="clrJson" hidden></pre>
+      </div>
+      <div class="box">
+        <h3>Direct Streamable HTTP MCP &amp; x402 Settlement Rails</h3>
+        <p class="muted">Connect any AI agent or trade desk directly to our live 4-blade MCP server or paid Base Mainnet USDC x402 Causal Bazaar cards:</p>
+        <pre id="mcpSnippet"></pre>
+        <h3 style="margin-top:14px">Statutory &amp; Zero-UPL Compliance Boundary</h3>
+        <p class="muted">All Z3 proofs emit verbatim citations (19 U.S.C. § 1313(j)(2), 19 CFR Parts 146/190, 48 CFR Subpart 25.4, 28 U.S.C. § 1581). Binding ACE drawback filings require a licensed US Customs Broker (19 CFR § 111 / G-38); federal prime bids require active UEI/CAGE or SDVOSB prime teaming (G-39); CIT complaints require admitted US trade counsel (CIT Rule 74 / G-42).</p>
+      </div>
+    </div>
   </section>
 
   <footer>
-    <span>Sovereign Tariff Fleet v2.1.1 — MIT Licensed</span>
-    <span><a href="https://bazaar.fastmesh.dev/docs">Causal Bazaar Docs</a> &middot; <a href="https://github.com/pjrpjr/sovereign-tariff-fleet">Repository</a></span>
+    <span>Sovereign Tariff Fleet v3.0.0 — MIT Licensed · Zero Synthetic Numbers</span>
+    <span><a href="https://bazaar.fastmesh.dev/docs" target="_blank" rel="noopener">Causal Bazaar x402</a> &middot; <a href="https://registry.modelcontextprotocol.io/v0.1/servers?search=sovereign-tariff-fleet" target="_blank" rel="noopener">Official MCP Registry</a> &middot; <a href="https://github.com/pjrpjr/sovereign-tariff-fleet" target="_blank" rel="noopener">GitHub</a></span>
   </footer>
 </main>
+
+<script>
+(() => {
+  const DEFAULT_API_BASE = "https://tariff.fastmesh.dev";
+  const qs = new URLSearchParams(location.search);
+  const apiInput = document.getElementById("apiBase");
+  const initialBase = (qs.get("api") || (DEFAULT_API_BASE.startsWith("http") ? DEFAULT_API_BASE : location.origin)).replace(/\/+$/, "");
+  apiInput.value = initialBase;
+
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  const baseUrl = () => apiInput.value.trim().replace(/\/+$/, "");
+  const showJson = (id, data) => {
+    const el = document.getElementById(id);
+    el.hidden = false;
+    el.textContent = JSON.stringify(data, null, 2);
+  };
+  const updateMcpSnippet = () => {
+    const b = baseUrl();
+    document.getElementById("mcpSnippet").textContent =
+`# 1. Live Public 4-Blade Streamable HTTP MCP Endpoint:
+${b}/mcp
+
+# 2. Paid Causal Bazaar x402 MCP Endpoints (Base Mainnet USDC):
+https://bazaar.fastmesh.dev/x402/cards/z3_hts_tariff_drawback_inverter_live/mcp
+https://bazaar.fastmesh.dev/x402/cards/crossborder_rfi_taa_arbitrage_fleet_live/mcp
+
+# 3. Local CLI / Stdio MCP:
+pip install "git+https://github.com/pjrpjr/sovereign-tariff-fleet.git"
+tariff-xray 8507.60
+sovereign-tariff-fleet --mcp-stdio`;
+  };
+  updateMcpSnippet();
+  apiInput.addEventListener("change", updateMcpSnippet);
+
+  async function apiFetch(path, opts = {}) {
+    const url = baseUrl() + path;
+    const headers = Object.assign({"Accept": "application/json"}, opts.headers || {});
+    if (opts.body && !headers["Content-Type"]) headers["Content-Type"] = "application/json";
+    const resp = await fetch(url, Object.assign({}, opts, {headers}));
+    const txt = await resp.text();
+    let data;
+    try { data = JSON.parse(txt); } catch { data = {ok: false, status: resp.status, raw: txt.slice(0, 600)}; }
+    if (!resp.ok && data && typeof data === "object" && data.ok === undefined) data.ok = false;
+    return data;
+  }
+
+  // Tabs
+  document.querySelectorAll(".tab").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".tab").forEach((b) => b.classList.remove("active"));
+      document.querySelectorAll(".pane").forEach((p) => p.classList.remove("active"));
+      btn.classList.add("active");
+      document.getElementById("pane-" + btn.dataset.tab).classList.add("active");
+    });
+  });
+
+  // Health
+  async function checkHealth() {
+    const dot = document.getElementById("healthDot");
+    const txt = document.getElementById("healthText");
+    txt.textContent = "Checking " + baseUrl() + "/health ...";
+    try {
+      const h = await apiFetch("/health");
+      if (h && h.ok) {
+        dot.className = "dot ok";
+        txt.innerHTML = `<span class="ok-txt">LIVE</span> · v${esc(h.version || "3.0.0")} · ${esc(h.updated_at_utc || h.checked_at_utc || "")}`;
+        document.getElementById("kpiVer").textContent = `${h.version || "3.0.0"} / ${h.solver_backend || "z3"}`;
+        const b = h.blades || {};
+        document.getElementById("kpiB1").textContent = b.blade1_drawback_exchange?.status || "online";
+        document.getElementById("kpiB2").textContent = b.blade2_govcon_rfi?.status || "online";
+        document.getElementById("kpiB3").textContent = b.blade3_loper_bright_cit?.status || "online";
+        document.getElementById("kpiB4").textContent = b.blade4_ftz_syndicate?.status || "online";
+      } else {
+        dot.className = "dot err";
+        txt.innerHTML = `<span class="err-txt">Degraded:</span> ${esc(h?.error || "unavailable")}`;
+      }
+    } catch (e) {
+      dot.className = "dot err";
+      txt.innerHTML = `<span class="err-txt">Unreachable:</span> ${esc(e.message)}`;
+    }
+  }
+  document.getElementById("btnCheckHealth").addEventListener("click", checkHealth);
+
+  // Tab 0: X-Ray
+  async function runXray() {
+    const hts = document.getElementById("xrayHts").value.trim() || "8507.60";
+    const hub = document.getElementById("xrayHub").value.trim() || "MX";
+    const sum = document.getElementById("xraySummary");
+    sum.textContent = `Running live Z3 X-Ray for ${hts} (${hub})...`;
+    try {
+      const d = await apiFetch(`/api/xray?hts=${encodeURIComponent(hts)}&hub=${encodeURIComponent(hub)}`);
+      const s1 = d.stage1_drawback || {};
+      const s2 = d.stage2_origin_inversion || {};
+      const best = s2.best_lawful_route || {};
+      sum.innerHTML = d.ok
+        ? `<strong>HTS ${esc(d.resolved_hts8 || hts)}</strong> · MFN: <strong>${esc(s1.live_general_mfn_rate_pct)}%</strong> · CN Ch.99 Add: <strong>${esc(s1.live_observed_ch99_max_add_pct ?? s1.live_cn_ch99_add_rate_pct)}%</strong> · 1313(j)(2) Drawback: <strong>${esc(s1.statutory_combined_drawback_recovery_bps_of_value)} bps</strong> · Best Corridor: <strong>${esc(best.assembly_hub || "N/A")}</strong> (Rate ${esc(best.effective_total_rate_pct ?? best.effective_duty_usd ?? "N/A")}) · SHA-256: <code>${esc((d.packet_sha256 || "").slice(0, 16))}</code>`
+        : `<span class="err-txt">Error: ${esc(d.error || "failed")}</span>`;
+      showJson("xrayJson", d);
+    } catch (e) {
+      sum.innerHTML = `<span class="err-txt">${esc(e.message)}</span>`;
+    }
+  }
+  document.getElementById("btnRunXray").addEventListener("click", runXray);
+  document.querySelectorAll("[data-xray]").forEach((p) => {
+    p.addEventListener("click", () => { document.getElementById("xrayHts").value = p.dataset.xray; runXray(); });
+  });
+
+  // Tab 1: Blade 1
+  document.getElementById("btnLiq").addEventListener("click", async () => {
+    const hts = document.getElementById("liqHts").value.trim() || "8507.60";
+    document.getElementById("liqOut").textContent = `Querying live US Census IntlTrade + USITC Ch.99 for ${hts}...`;
+    try {
+      const d = await apiFetch(`/api/exchange/liquidity?hts=${encodeURIComponent(hts)}`);
+      document.getElementById("liqOut").innerHTML = d.ok
+        ? `<span class="ok-txt">Live Census Liquidity Loaded</span> for HTS <code>${esc(d.hts || hts)}</code>`
+        : `<span class="err-txt">${esc(d.error || "failed")}</span>`;
+      showJson("liqJson", d);
+    } catch (e) { document.getElementById("liqOut").innerHTML = `<span class="err-txt">${esc(e.message)}</span>`; }
+  });
+
+  document.getElementById("btnSecBoard").addEventListener("click", async () => {
+    const out = document.getElementById("secBoardOut");
+    out.textContent = "Loading live full-market SEC EDGAR tariff-bleed & drawback leaderboard...";
+    try {
+      const d = await apiFetch("/api/leaderboard/sec-refunds");
+      const rows = d.issuers || d.filers || d.leaderboard || [];
+      if (!rows.length) { out.innerHTML = `<pre>${esc(JSON.stringify(d, null, 2))}</pre>`; return; }
+      out.innerHTML = `<table><thead><tr><th>Issuer</th><th>CIK</th><th>Form / Date</th><th>XBRL COGS USD</th><th>Filing</th></tr></thead><tbody>` +
+        rows.slice(0, 25).map((r) => `<tr><td>${esc(r.entity_name || r.display_name || r.company_name)}</td><td><code>${esc(r.cik)}</code></td><td>${esc(r.form || "")} ${esc(r.file_date || r.filing_date || "")}</td><td>${r.xbrl_annual_cogs_usd != null ? "$" + Number(r.xbrl_annual_cogs_usd).toLocaleString() : "N/A"}</td><td>${r.filing_url ? `<a href="${esc(r.filing_url)}" target="_blank" rel="noopener">SEC</a>` : "—"}</td></tr>`).join("") +
+        `</tbody></table>`;
+    } catch (e) { out.innerHTML = `<span class="err-txt">${esc(e.message)}</span>`; }
+  });
+
+  async function refreshBook() {
+    try {
+      const d = await apiFetch("/api/exchange/orderbook");
+      document.getElementById("bookJson").textContent = JSON.stringify(d, null, 2);
+    } catch (e) { document.getElementById("bookJson").textContent = "Error: " + e.message; }
+  }
+  document.getElementById("btnLoadBook").addEventListener("click", refreshBook);
+
+  document.getElementById("btnSubmitLot").addEventListener("click", async () => {
+    const side = document.getElementById("lotSide").value;
+    const hts = document.getElementById("lotHts").value.trim();
+    const ref = document.getElementById("lotRef").value.trim() || `${side.toUpperCase()}-${Date.now()}`;
+    const dt = document.getElementById("lotDate").value.trim();
+    const qty = Number(document.getElementById("lotQty").value || 0);
+    const v1 = document.getElementById("lotDuty").value;
+    const v2 = document.getElementById("lotSec301").value;
+    const iso = document.getElementById("lotIso").value.trim().toUpperCase();
+      const payload = side === "import"
+      ? {side: "import", entry_id: ref, importer_ref: ref, hts_code: hts, import_date: dt, available_qty: qty, unit_value_usd: v1 ? Number(v1) : null, sec301_paid_usd: v2 ? Number(v2) : 0, mfn_paid_usd: 0, origin_iso2: iso || "CN", unused_verified: true, possession_verified: true}
+      : {side: "export", export_id: ref, exporter_ref: ref, hts_code: hts, export_date: dt, qty: qty, unit_value_usd: v1 ? Number(v1) : null, hypothetical_unit_duty_usd: v2 ? Number(v2) : null, destination_iso2: iso || "DE", unused_verified: true, possession_verified: true, waiver_19cfr_190_82_signed: true};
+    try {
+      const d = await apiFetch("/api/exchange/lots", {method: "POST", body: JSON.stringify(payload)});
+      document.getElementById("lotMsg").innerHTML = d.ok ? `<span class="ok-txt">Lot accepted:</span> ${esc(d.lot_id || ref)}` : `<span class="err-txt">${esc(d.error || "rejected")}</span>`;
+      document.getElementById("bookJson").textContent = JSON.stringify(d, null, 2);
+    } catch (e) { document.getElementById("lotMsg").innerHTML = `<span class="err-txt">${esc(e.message)}</span>`; }
+  });
+
+  document.getElementById("btnRunMatch").addEventListener("click", async () => {
+    const hts = document.getElementById("lotHts").value.trim();
+    try {
+      const d = await apiFetch("/api/exchange/match", {method: "POST", body: JSON.stringify({hts_code: hts || null})});
+      document.getElementById("bookJson").textContent = JSON.stringify(d, null, 2);
+    } catch (e) { document.getElementById("bookJson").textContent = "Error: " + e.message; }
+  });
+
+  // Tab 2: Blade 2
+  document.getElementById("btnGovScan").addEventListener("click", async () => {
+    const q = document.getElementById("govQ").value.trim();
+    const out = document.getElementById("govOut");
+    out.textContent = `Scanning live SAM.gov presolicitations & USASpending SDVOSB/HUBZone primes for "${q}"...`;
+    try {
+      const d = await apiFetch(`/api/govcon/rfi-packets?q=${encodeURIComponent(q)}`);
+      const items = d.packets || d.opportunities || d.notices || [];
+      if (!items.length) { out.innerHTML = `<pre>${esc(JSON.stringify(d, null, 2))}</pre>`; return; }
+      out.innerHTML = `<table><thead><tr><th>Notice ID</th><th>Title</th><th>NAICS / Set-Aside</th><th>CO Email</th><th>Top Prime Teaming</th></tr></thead><tbody>` +
+        items.slice(0, 15).map((p) => {
+          const sol = p.solicitation || p;
+          const nid = sol.notice_id || p.notice_id || p.solicitation_id || "";
+          const co = (p.co_dispatch_metadata && p.co_dispatch_metadata.co_email) || sol.co_email || p.poc_email || "—";
+          const candList = (p.prime_teaming_intelligence && p.prime_teaming_intelligence.prime_candidates) || p.prime_teaming_candidates || [];
+          const primes = candList.slice(0, 2).map((x) => x.recipient_name || x.name || x).join(", ");
+          return `<tr><td><code>${esc(nid)}</code></td><td>${esc(sol.title || p.title || "")}</td><td>${esc(sol.naics_code || sol.naics || "—")} / ${esc(sol.set_aside || "Open")}</td><td>${esc(co)}</td><td>${esc(primes || "—")}</td></tr>`;
+        }).join("") + `</tbody></table>`;
+      const firstId = items[0] && ((items[0].solicitation && items[0].solicitation.notice_id) || items[0].notice_id);
+      if (firstId) document.getElementById("rfiNoticeId").value = firstId;
+    } catch (e) { out.innerHTML = `<span class="err-txt">${esc(e.message)}</span>`; }
+  });
+
+  document.getElementById("btnRfiDraft").addEventListener("click", async () => {
+    const payload = {
+      notice_id: document.getElementById("rfiNoticeId").value.trim(),
+      hts_code: document.getElementById("rfiHts").value.trim() || "8504.40.95",
+      proposed_origin_iso2: document.getElementById("rfiHub").value.trim().toUpperCase() || "MX",
+      our_landed_taa_unit_usd: document.getElementById("rfiBom").value ? Number(document.getElementById("rfiBom").value) : null
+    };
+    try {
+      const d = await apiFetch("/api/govcon/rfi-draft", {method: "POST", body: JSON.stringify(payload)});
+      showJson("rfiJson", d);
+    } catch (e) { showJson("rfiJson", {ok: false, error: e.message}); }
+  });
+
+  // Tab 3: Blade 3
+  document.getElementById("btnCitScan").addEventListener("click", async () => {
+    const hts = document.getElementById("citHts").value.trim() || "8507.60";
+    document.getElementById("citOut").textContent = `Fetching live CBP CROSS + US CIT + Federal Register catalysts for ${hts}...`;
+    try {
+      const d = await apiFetch(`/api/cross-cit/catalysts?hts=${encodeURIComponent(hts)}`);
+      const ps = d.public_summary || d;
+      document.getElementById("citOut").innerHTML = d.ok
+        ? `<span class="ok-txt">Live Catalysts Loaded</span> · CROSS Index: <strong>${esc(ps.cbp_cross_total_searchable_rulings ?? "—")}</strong> · Bulletin 1625(c): <strong>${esc(ps.cbp_bulletin_1625c_notices_count ?? 0)}</strong> · CIT Opinions: <strong>${esc(ps.cit_total_slip_opinions ?? 0)}</strong> (1581(i): <strong>${esc(ps.cit_1581i_count ?? 0)}</strong>) · FedReg: <strong>${esc(ps.fedreg_catalyst_count ?? 0)}</strong>`
+        : `<span class="err-txt">${esc(d.error || "failed")}</span>`;
+      showJson("citJson", d);
+    } catch (e) { document.getElementById("citOut").innerHTML = `<span class="err-txt">${esc(e.message)}</span>`; }
+  });
+
+  // Tab 4: Blade 4
+  document.getElementById("btnFtzZones").addEventListener("click", async () => {
+    const st = document.getElementById("ftzState").value.trim().toUpperCase();
+    const out = document.getElementById("ftzZonesOut");
+    out.textContent = "Loading official US FTZ Board directory...";
+    try {
+      const d = await apiFetch("/api/ftz/zones" + (st ? `?state=${encodeURIComponent(st)}` : ""));
+      const zones = d.zones || [];
+      if (!zones.length) { out.innerHTML = `<pre>${esc(JSON.stringify(d, null, 2))}</pre>`; return; }
+      out.innerHTML = `<table><thead><tr><th>Zone #</th><th>State</th><th>Grantee / Location</th><th>Port / Status</th></tr></thead><tbody>` +
+        zones.slice(0, 25).map((z) => `<tr><td><code>${esc(z.zone_number || z.ftz_number || z.id)}</code></td><td>${esc(z.state || "")}</td><td>${esc(z.grantee || z.name || "")}</td><td>${esc(z.port || z.status || "")}</td></tr>`).join("") +
+        `</tbody></table>`;
+    } catch (e) { out.innerHTML = `<span class="err-txt">${esc(e.message)}</span>`; }
+  });
+
+  document.getElementById("btnFtzSolve").addEventListener("click", async () => {
+    const fin = document.getElementById("ftzFin").value.trim();
+    const comps = document.getElementById("ftzComps").value.split(",").map((s) => s.trim()).filter(Boolean);
+    try {
+      const d = await apiFetch("/api/ftz/inverted-tariff", {method: "POST", body: JSON.stringify({finished_hts: fin, component_hts_list: comps})});
+      showJson("ftzSolveJson", d);
+    } catch (e) { showJson("ftzSolveJson", {ok: false, error: e.message}); }
+  });
+
+  async function loadAuctions() {
+    try {
+      const d = await apiFetch("/api/ftz/auctions");
+      document.getElementById("auctionsJson").textContent = JSON.stringify(d, null, 2);
+    } catch (e) { document.getElementById("auctionsJson").textContent = "Error: " + e.message; }
+  }
+  document.getElementById("btnLoadAuctions").addEventListener("click", loadAuctions);
+
+  document.getElementById("btnSubmitBid").addEventListener("click", async () => {
+    const payload = {
+      auction_id: document.getElementById("bidAuctionId").value.trim() || null,
+      corridor_name: document.getElementById("bidZone").value.trim(),
+      jurisdiction_iso2: document.getElementById("bidIso").value.trim().toUpperCase() || "US_FTZ",
+      unit_handling_fee_usd: document.getElementById("bidFee").value ? Number(document.getElementById("bidFee").value) : null,
+      turnaround_days: Number(document.getElementById("bidDays").value || 14),
+      operator_contact: document.getElementById("bidContact").value.trim()
+    };
+    try {
+      const d = await apiFetch("/api/ftz/bids", {method: "POST", body: JSON.stringify(payload)});
+      document.getElementById("bidMsg").innerHTML = d.ok ? `<span class="ok-txt">Bid Recorded</span>` : `<span class="err-txt">${esc(d.error || "rejected")}</span>`;
+      document.getElementById("auctionsJson").textContent = JSON.stringify(d, null, 2);
+    } catch (e) { document.getElementById("bidMsg").innerHTML = `<span class="err-txt">${esc(e.message)}</span>`; }
+  });
+
+  // Tab 5: Clearing Intake
+  document.getElementById("btnClearing").addEventListener("click", async () => {
+    const payload = {
+      intake_type: document.getElementById("clrTrack").value,
+      counterparty_name: document.getElementById("clrOrg").value.trim(),
+      counterparty_email: document.getElementById("clrEmail").value.trim(),
+      solicitation_or_ref: document.getElementById("clrRef").value.trim(),
+      notes: document.getElementById("clrNotes").value.trim()
+    };
+    try {
+      const d = await apiFetch("/api/clearing/intake", {method: "POST", body: JSON.stringify(payload)});
+      showJson("clrJson", d);
+    } catch (e) { showJson("clrJson", {ok: false, error: e.message}); }
+  });
+
+  checkHealth();
+})();
+</script>
 </body>
 </html>

@@ -1,30 +1,52 @@
-# Sovereign Tariff & RFP Arbitrage Fleet (`sovereign-tariff-fleet` v2.1.1)
+# Sovereign Tariff & 4-Blade Sovereignty Exchange Fleet (`sovereign-tariff-fleet` v3.0.0)
 
-> Symbolic Z3 SMT/Optimize US/EU customs tariff-tree inverter (`z3-solver` + exact `Fraction`), `19 U.S.C. § 1313(j)(2)` substitution duty-drawback matcher, US FTZ (`19 CFR § 146.65`) inverted-tariff solver, coupled USMCA RVC × WTO Art. 8(1)(c) hardware-intelligence decoupler, and TAA (`48 CFR § 25.4`) `SAM.gov` Detail + `USASpending` + `EU TED v3` procurement arbitrage MCP (zero synthetic fallback numbers).
+> Live 4-Blade Z3 Tariff & Sovereignty Exchange with zero synthetic fallback numbers:
+> 1. **Blade 1 — Cross-Entity 19 U.S.C. § 1313(j)(2) Duty-Drawback Dark Pool**: Persistent SQLite orderbook + Z3 symbolic matching (99% lesser-of-two, 5-yr leap-aware window, USMCA § 1313(j)(4) exclusion, Sec.232/AD-CVD bar, CBP Form 7551 / 19 CFR 190.32(b) transfer dossiers) + live US Census IntlTrade bilateral HTS8 liquidity + full-market SEC EDGAR XBRL refund leaderboard + live CBP Licensed Customs Broker directory.
+> 2. **Blade 2 — Pre-Solicitation SAM.gov / EU TED TAA RFI Spec-Capture & SDVOSB/HUBZone Prime Teaming**: Live SAM.gov Sources Sought/Presolicitation deep SOW/attachment harvester + live USASpending.gov active SAM/UEI small-business prime matcher + Z3 48 CFR 25.4 TAA & FAR 52.219-14 back-to-back teaming compiler.
+> 3. **Blade 3 — Post-*Loper Bright* CBP CROSS & CIT 28 U.S.C. § 1581(i) Catalyst Terminal**: Live CBP CROSS / Customs Bulletin 19 U.S.C. § 1625(c) proposed revocations + US Court of International Trade slip opinions + Federal Register structured statutory notices.
+> 4. **Blade 4 — Global Tariff-Bleed Syndicate & US FTZ (19 U.S.C. § 81a) Reverse-Auction**: Live official US FTZ Board grantee directory + Z3 19 CFR § 146.65 PF-guarded inverted-tariff discovery + SQLite Corridor Reverse-Auction RFP & Z3 Pareto bid ranking.
 
-- Portal: https://pjrpjr.github.io/sovereign-tariff-fleet/
-- GitHub (MIT): https://github.com/pjrpjr/sovereign-tariff-fleet
-- Official MCP Registry: `io.github.pjrpjr/sovereign-tariff-fleet` (`https://registry.modelcontextprotocol.io/v0.1/servers?search=sovereign-tariff-fleet`)
+- Live Public 4-Blade Exchange API: https://tariff.fastmesh.dev
+- Interactive 4-Blade Web Exchange Portal: https://pjrpjr.github.io/sovereign-tariff-fleet/
+- GitHub Source (MIT): https://github.com/pjrpjr/sovereign-tariff-fleet
+- Official MCP Registry: `io.github.pjrpjr/sovereign-tariff-fleet@3.0.0` (`https://registry.modelcontextprotocol.io/v0.1/servers?search=sovereign-tariff-fleet`)
 
-## Live x402 Streamable HTTP MCP Endpoints (`eip155:8453` Base Mainnet USDC)
+## Live Public REST & Streamable HTTP MCP Endpoints (`https://tariff.fastmesh.dev`)
+
+- `POST https://tariff.fastmesh.dev/mcp` — Streamable HTTP JSON-RPC 2.0 MCP exposing all 11 tools across Blades 0–4 + Clearing.
+- `GET https://tariff.fastmesh.dev/health` — Live 4-blade status, Z3 solver backend, orderbook/auction/clearing counters.
+- `GET|POST https://tariff.fastmesh.dev/api/xray?hts=8507.60` — Live USITC HTS + Ch.99 U.S. Notes + Z3 Drawback/Origin/FTZ X-Ray.
+- `GET https://tariff.fastmesh.dev/api/exchange/orderbook` | `POST /api/exchange/lots` | `POST /api/exchange/match`
+- `GET https://tariff.fastmesh.dev/api/exchange/liquidity?hts=8507.60` — Live US Census CN imports vs non-USMCA exports + USITC Ch.99.
+- `GET https://tariff.fastmesh.dev/api/leaderboard/sec-refunds` — Full-market ranked SEC EDGAR XBRL tariff-bleed & drawback leaderboard.
+- `GET https://tariff.fastmesh.dev/api/govcon/rfi-packets?q=inverter` | `POST /api/govcon/rfi-draft`
+- `GET https://tariff.fastmesh.dev/api/cross-cit/catalysts?hts=8507.60`
+- `GET https://tariff.fastmesh.dev/api/ftz/zones` | `POST /api/ftz/inverted-tariff` | `GET|POST /api/ftz/auctions` | `POST /api/ftz/bids`
+- `GET https://tariff.fastmesh.dev/api/clearing/catalog` | `POST /api/clearing/intake` — Zero-license SHA-256 signed clearing intake + verified Creem & Base USDC x402 links.
+
+## Paid Causal Bazaar x402 Streamable HTTP MCP Endpoints (`eip155:8453` Base Mainnet USDC)
 
 - **1. Z3 Customs Tariff-Tree Inverter & 19 U.S.C. 1313(j)(2) Drawback Matcher** (`$0.25` cold / `10%` ArchiveCache / `$0` fail-closed):
   - MCP Endpoint: `https://bazaar.fastmesh.dev/x402/cards/z3_hts_tariff_drawback_inverter_live/mcp`
   - REST x402: `https://bazaar.fastmesh.dev/x402/use/z3_hts_tariff_drawback_inverter_live`
   - Card Page: https://bazaar.fastmesh.dev/card/z3_hts_tariff_drawback_inverter_live
-  - x402scan Resource ID: `2032197c-627e-49fc-9488-b464bc3d502e`
-  - Modes: `xray` (`{"mode":"xray","hts_or_keyword":"8504.40"}`), `drawback` (`19 CFR §§ 190.3, 190.32, 190.33, 190.82`), `origin_invert` (US FTZ `19 CFR § 146.65` PF-guarded + USMCA RVC + WTO Art. 8)
-
 - **2. Cross-Border SAM.gov RFI, EU TED v3 & FAR 25.4 TAA Bid-Cliff Arbitrage** (`$0.50` cold / `10%` ArchiveCache / `$0` fail-closed):
   - MCP Endpoint: `https://bazaar.fastmesh.dev/x402/cards/crossborder_rfi_taa_arbitrage_fleet_live/mcp`
   - REST x402: `https://bazaar.fastmesh.dev/x402/use/crossborder_rfi_taa_arbitrage_fleet_live`
   - Card Page: https://bazaar.fastmesh.dev/card/crossborder_rfi_taa_arbitrage_fleet_live
-  - x402scan Resource ID: `e3176be4-475f-4049-9951-98b6b25308b7`
-  - Input Example: `{"query":"power inverter","proposed_origin_iso2":"MX","incumbent_benchmark_unit_usd":1200,"our_landed_taa_unit_usd":610}`
 
-## Local CLI / Stdio MCP
+## Verified Creem Merchant-of-Record Checkout Rails
+- Drawback Recovery Pack (`$650`): https://www.creem.io/product/prod_1AySzLcSS153wW0AF8tqIN
+- Sovereign Tariff Gazette Pack (`$350`): https://www.creem.io/product/prod_4nIUIxJg4hCePixhoHuxxr
+- Cross-Border Statute Pro (`$295`): https://www.creem.io/product/prod_5pzOjA45vo2fnRVxGJnkuD
+- Sovereign Corridor Enterprise (`$1,495`): https://www.creem.io/product/prod_1cDTrmoUWr9YfVzLLLhZjD
+- FTZ Syndicate Monopsony (`$1,495`): https://www.creem.io/product/prod_6GldoC4Con1vRWL4yx2ofr
+- DutySlice Landed-Cost Pack (`$49`): https://www.creem.io/product/prod_1w9WEYAaHtpp8WQ9Xr1MXS
+
+## Local CLI / Stdio MCP / Public Exchange Server
 ```bash
 pip install "git+https://github.com/pjrpjr/sovereign-tariff-fleet.git"
-tariff-xray 8504.40
+tariff-xray 8507.60
+tariff-exchange --host 0.0.0.0 --port 18896
 sovereign-tariff-fleet --mcp-stdio
 ```

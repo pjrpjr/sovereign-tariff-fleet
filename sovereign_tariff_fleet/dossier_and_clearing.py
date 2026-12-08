@@ -1,4 +1,4 @@
-"""Commercial Clearinghouse, Live Uncastrated 4-Stage X-Ray & Creem/x402/Resend Layer (v2.0)."""
+"""Commercial Clearinghouse, Live Uncastrated 4-Stage X-Ray & Creem/x402/Email Layer (v3.0)."""
 
 from __future__ import annotations
 
@@ -11,7 +11,6 @@ from pathlib import Path
 from typing import Any, Sequence
 
 from .live_feeds import (
-    dispatch_verified_dossier_via_resend,
     fetch_eu_ted_tenders,
     fetch_federal_register,
     fetch_sam_gov_rfi_opportunities,
@@ -26,6 +25,13 @@ from .models import (
     OriginSplitScenario,
     USITCRateSchedule,
 )
+from .outreach_and_clearing import (
+    BASE_USDC_CONTRACT,
+    BASE_USDC_PAY_TO,
+    LIVE_CLEARING_OFFERS,
+    PUBLIC_EXCHANGE_DEFAULT_URL,
+    dispatch_verified_email,
+)
 from .z3_core import (
     evaluate_loper_bright_and_corridor,
     invert_tariff_tree,
@@ -35,38 +41,72 @@ from .z3_core import (
     solve_taa_rfi_arbitrage,
 )
 
-BASE_USDC_PAY_TO = "0x3A12566500467fa34987BB54791E450680Aa4d7B"
-BASE_USDC_CONTRACT = "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913"
-BAZAAR_Z3_INVERTER_URL = "https://bazaar.fastmesh.dev/card/z3_hts_tariff_drawback_inverter_live"
-BAZAAR_RFI_ARBITRAGE_URL = "https://bazaar.fastmesh.dev/card/crossborder_rfi_taa_arbitrage_fleet_live"
+BAZAAR_Z3_INVERTER_URL = LIVE_CLEARING_OFFERS["x402_cards"]["z3_tariff_drawback_inverter"]["card_url"]
+BAZAAR_RFI_ARBITRAGE_URL = LIVE_CLEARING_OFFERS["x402_cards"]["rfi_taa_arbitrage_fleet"]["card_url"]
 
-# Commercial contingent & subscription settlement rails
+# Commercial contingent & subscription settlement rails (verified live v3.0 Creem + Base USDC x402)
 CLEARING_OFFERS: dict[str, dict[str, Any]] = {
     "tariff_xray_x402": {
-        "name": "Z3 Tariff-Tree & Drawback Inverter (Per-SKU / Entry Proof)",
-        "rail": "Base Mainnet USDC (eip155:8453) x402",
-        "price_usd": 0.25,
+        "name": LIVE_CLEARING_OFFERS["x402_cards"]["z3_tariff_drawback_inverter"]["name"],
+        "rail": LIVE_CLEARING_OFFERS["x402_cards"]["z3_tariff_drawback_inverter"]["rail"],
+        "price_usd": LIVE_CLEARING_OFFERS["x402_cards"]["z3_tariff_drawback_inverter"]["catalog_price_usd"],
         "pay_to": BASE_USDC_PAY_TO,
         "url": BAZAAR_Z3_INVERTER_URL,
+        "x402_mcp_url": LIVE_CLEARING_OFFERS["x402_cards"]["z3_tariff_drawback_inverter"]["x402_mcp_url"],
     },
     "taa_rfi_arbitrage_x402": {
-        "name": "TAA Pre-Solicitation RFI Spec-Capture & Bid Cliff Compiler",
-        "rail": "Base Mainnet USDC (eip155:8453) x402",
-        "price_usd": 0.50,
+        "name": LIVE_CLEARING_OFFERS["x402_cards"]["rfi_taa_arbitrage_fleet"]["name"],
+        "rail": LIVE_CLEARING_OFFERS["x402_cards"]["rfi_taa_arbitrage_fleet"]["rail"],
+        "price_usd": LIVE_CLEARING_OFFERS["x402_cards"]["rfi_taa_arbitrage_fleet"]["catalog_price_usd"],
         "pay_to": BASE_USDC_PAY_TO,
         "url": BAZAAR_RFI_ARBITRAGE_URL,
+        "x402_mcp_url": LIVE_CLEARING_OFFERS["x402_cards"]["rfi_taa_arbitrage_fleet"]["x402_mcp_url"],
+    },
+    "drawback_recovery_pack": {
+        "name": LIVE_CLEARING_OFFERS["creem_products"]["drawback_recovery_pack"]["name"],
+        "rail": LIVE_CLEARING_OFFERS["creem_products"]["drawback_recovery_pack"]["rail"],
+        "price_usd": LIVE_CLEARING_OFFERS["creem_products"]["drawback_recovery_pack"]["catalog_price_usd"],
+        "creem_checkout_url": LIVE_CLEARING_OFFERS["creem_products"]["drawback_recovery_pack"]["checkout_url"],
     },
     "contingent_drawback_split": {
         "name": "19 U.S.C. 1313(j)(2) Drawback Recovery Contingency Clearing",
-        "rail": "25% Contingency Split on Settled US Treasury Refund ($0 Upfront; via Licensed Broker G-38)",
+        "rail": "Configurable Contingency Split on Settled US Treasury Refund ($0 Upfront; via Licensed Broker G-38)",
         "contingency_bps": 2500,
     },
     "corridor_enterprise_retainer": {
-        "name": "Sovereign FTZ / USMCA / TAA Corridor Turnkey Structuring",
-        "rail": "Creem Merchant-of-Record / Enterprise Invoice",
-        "creem_checkout_url": "https://www.creem.io/product/prod_Tg3mwBcmtAL6Rh5WNZVlA",
+        "name": LIVE_CLEARING_OFFERS["creem_products"]["sovereign_corridor_enterprise"]["name"],
+        "rail": LIVE_CLEARING_OFFERS["creem_products"]["sovereign_corridor_enterprise"]["rail"],
+        "price_usd": LIVE_CLEARING_OFFERS["creem_products"]["sovereign_corridor_enterprise"]["catalog_price_usd"],
+        "creem_checkout_url": LIVE_CLEARING_OFFERS["creem_products"]["sovereign_corridor_enterprise"]["checkout_url"],
+    },
+    "ftz_syndicate_monopsony": {
+        "name": LIVE_CLEARING_OFFERS["creem_products"]["ftz_syndicate_monopsony"]["name"],
+        "rail": LIVE_CLEARING_OFFERS["creem_products"]["ftz_syndicate_monopsony"]["rail"],
+        "price_usd": LIVE_CLEARING_OFFERS["creem_products"]["ftz_syndicate_monopsony"]["catalog_price_usd"],
+        "creem_checkout_url": LIVE_CLEARING_OFFERS["creem_products"]["ftz_syndicate_monopsony"]["checkout_url"],
+    },
+    "public_exchange_url": {
+        "url": PUBLIC_EXCHANGE_DEFAULT_URL,
     },
 }
+
+
+def dispatch_verified_dossier_via_resend(
+    *,
+    to_email: str,
+    subject: str,
+    markdown_body: str,
+    idempotency_key: str,
+    prefer_rail: str = "resend",
+) -> dict[str, Any]:
+    """Dispatch a verified statutory dossier via live multi-rail email (Resend tariff@fastmesh.dev -> AgentMail)."""
+    return dispatch_verified_email(
+        to_email=to_email,
+        subject=subject,
+        text_body=markdown_body,
+        idempotency_key=idempotency_key,
+        prefer_rail=prefer_rail,
+    )
 
 
 def run_live_tariff_xray(
@@ -84,7 +124,9 @@ def run_live_tariff_xray(
     compose_bazaar: bool = False,
 ) -> dict[str, Any]:
     """Execute uncastrated live 4-stage X-Ray across official US/EU feeds & real Z3 solver (ZERO synthetic fallbacks)."""
-    hubs_for_lookup = tuple(dict.fromkeys([proposed_origin_iso2.strip().upper() or "MX", "CN", "MX", "CA", "SG", "KR", "PL", "VN", "GB", "JP", "TW"]))
+    hubs_for_lookup = tuple(
+        dict.fromkeys([proposed_origin_iso2.strip().upper() or "MX", "CN", "MX", "CA", "SG", "KR", "PL", "VN", "GB", "JP", "TW"])
+    )
     hts_res = fetch_usitc_hts(hts_or_keyword, limit=12, candidate_hubs=hubs_for_lookup)
     sec_301 = fetch_sec_edgar_tariff_filers(sec_query, limit=6, enrich_xbrl=True)
     sec_drawback = fetch_sec_edgar_tariff_filers('"duty drawback" "customs"', forms="10-K", limit=5, enrich_xbrl=True)
@@ -92,7 +134,9 @@ def run_live_tariff_xray(
     ted_res = fetch_eu_ted_tenders(limit=4)
     fedreg_301 = fetch_federal_register('"Section 301" tariff', per_page=6)
 
-    schedule: USITCRateSchedule | None = hts_res.get("schedule") if isinstance(hts_res.get("schedule"), USITCRateSchedule) else None
+    schedule: USITCRateSchedule | None = (
+        hts_res.get("schedule") if isinstance(hts_res.get("schedule"), USITCRateSchedule) else None
+    )
     resolved_hts: str | None = schedule.hts8 if schedule is not None else None
 
     # Stage 1: Real lot optimization when CBP 7501 lots supplied; else real Z3 USITC statutory frontier (None USD)
@@ -190,8 +234,9 @@ def run_live_tariff_xray(
 
     packet = {
         "ok": True,
-        "schema_version": "sovereign-tariff-xray/2.0",
+        "schema_version": "sovereign-tariff-xray/3.0",
         "generated_at_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "public_exchange_url": PUBLIC_EXCHANGE_DEFAULT_URL,
         "query": hts_or_keyword,
         "resolved_hts8": resolved_hts,
         "live_sources_status": {
@@ -234,7 +279,8 @@ def write_prospect_dossier_md(packet: dict[str, Any], out_path: Path) -> Path:
     lines = [
         f"# Sovereign Tariff, Drawback & TAA GovCon Recovery Dossier (`{packet.get('resolved_hts8') or packet.get('query')}`)",
         "",
-        f"- **Schema / Generated (UTC)**: `{packet.get('schema_version', '2.0')}` · `{packet.get('generated_at_utc')}`",
+        f"- **Schema / Generated (UTC)**: `{packet.get('schema_version', '3.0')}` · `{packet.get('generated_at_utc')}`",
+        f"- **Live Exchange Portal**: {PUBLIC_EXCHANGE_DEFAULT_URL}",
         f"- **Packet SHA-256**: `{packet.get('packet_sha256')}`",
         f"- **Live Upstream Verification**: `{json.dumps(packet.get('live_sources_status'))}`",
         "",
@@ -281,10 +327,13 @@ def write_prospect_dossier_md(packet: dict[str, Any], out_path: Path) -> Path:
     lines.extend([
         "",
         "## 5. Instant Clearing, Hard Gates & Settlement",
+        f"- **Live 4-Blade Exchange API**: {PUBLIC_EXCHANGE_DEFAULT_URL}",
         f"- **Bazaar Z3 Tariff Inverter (`$0.25` x402 Base USDC)**: {BAZAAR_Z3_INVERTER_URL}",
         f"- **Bazaar RFI TAA Arbitrage (`$0.50` x402 Base USDC)**: {BAZAAR_RFI_ARBITRAGE_URL}",
-        f"- **Enterprise Corridor Turnkey Checkout (Creem)**: {CLEARING_OFFERS['corridor_enterprise_retainer']['creem_checkout_url']}",
-        "- **Physical/License Hard Gates**: `G-38` (Licensed US Customs Broker 19 CFR 111 + Custom Resend DNS) · `G-39` (SAM.gov UEI/CAGE + TAA Mfg Teaming) · `G-42` (Client CBP 7501 Lots, Factory BOMs & US CIT Counsel)",
+        f"- **Drawback Recovery Pack (`$650` Creem)**: {CLEARING_OFFERS['drawback_recovery_pack']['creem_checkout_url']}",
+        f"- **Enterprise Sovereign Corridor Turnkey (`$1,495` Creem)**: {CLEARING_OFFERS['corridor_enterprise_retainer']['creem_checkout_url']}",
+        f"- **FTZ Syndicate Monopsony (`$1,495` Creem)**: {CLEARING_OFFERS['ftz_syndicate_monopsony']['creem_checkout_url']}",
+        "- **Physical/License Hard Gates**: `G-38` (Licensed US Customs Broker 19 CFR 111; fastmesh.dev email DNS is verified live) · `G-39` (SAM.gov UEI/CAGE + SDVOSB/HUBZone Prime Teaming) · `G-42` (Client CBP 7501 Lots, Factory BOMs & US CIT Counsel)",
     ])
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
@@ -297,7 +346,10 @@ __all__ = [
     "BAZAAR_RFI_ARBITRAGE_URL",
     "BAZAAR_Z3_INVERTER_URL",
     "CLEARING_OFFERS",
+    "LIVE_CLEARING_OFFERS",
+    "PUBLIC_EXCHANGE_DEFAULT_URL",
     "dispatch_verified_dossier_via_resend",
+    "dispatch_verified_email",
     "run_live_tariff_xray",
     "write_prospect_dossier_md",
 ]

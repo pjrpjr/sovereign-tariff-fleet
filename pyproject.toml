@@ -4,13 +4,13 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "sovereign-tariff-fleet"
-version = "2.1.1"
-description = "Z3 formal customs tariff-tree inverter, 19 U.S.C. 1313(j)(2) duty drawback matching engine, US FTZ inverted-tariff compiler, and TAA pre-solicitation GovCon RFI arbitrage MCP."
+version = "3.0.0"
+description = "Live 4-Blade Z3 Tariff & Sovereignty Exchange: 19 U.S.C. 1313(j)(2) Cross-Entity Drawback Dark Pool, SAM.gov TAA RFI Spec-Capture & SDVOSB Prime Matcher, Post-Loper Bright CBP CROSS/CIT Terminal, and US FTZ Syndicate Reverse-Auction MCP."
 readme = "README.md"
 license = {text = "MIT"}
 requires-python = ">=3.11"
-authors = [{name = "pjrpjr", email = "ops@fastmesh.dev"}]
-keywords = ["mcp", "customs", "tariff", "hts", "duty-drawback", "z3", "govcon", "taa", "ftz", "x402"]
+authors = [{name = "pjrpjr", email = "tariff@fastmesh.dev"}]
+keywords = ["mcp", "customs", "tariff", "hts", "duty-drawback", "z3", "govcon", "taa", "ftz", "loper-bright", "cit", "x402"]
 classifiers = [
     "Development Status :: 5 - Production/Stable",
     "Intended Audience :: Financial and Insurance Industry",
@@ -27,9 +27,11 @@ z3 = ["z3-solver>=4.12.0"]
 [project.scripts]
 sovereign-tariff-fleet = "sovereign_tariff_fleet.mcp_and_cli:main"
 tariff-xray = "sovereign_tariff_fleet.mcp_and_cli:xray_cli"
+tariff-exchange = "sovereign_tariff_fleet.exchange_server:main"
 
 [project.urls]
 Homepage = "https://pjrpjr.github.io/sovereign-tariff-fleet/"
+Exchange = "https://tariff.fastmesh.dev"
 Repository = "https://github.com/pjrpjr/sovereign-tariff-fleet"
 Bazaar = "https://bazaar.fastmesh.dev"
 

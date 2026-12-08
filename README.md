@@ -1,45 +1,60 @@
-# Sovereign Tariff Fleet (`sovereign-tariff-fleet` v2.1.1)
+# Sovereign Tariff & 4-Blade Sovereignty Exchange Fleet (`sovereign-tariff-fleet` v3.0.0)
 
-Formal symbolic Z3 SMT/Optimize customs compiler, live USITC Chapter 99 Subchapter III U.S. Notes parser (`2026HTSRev24`), `19 U.S.C. § 1313(j)(2)` substitution duty-drawback matcher, US FTZ (`19 CFR § 146.65`) inverted-tariff solver, coupled USMCA/FTA RVC × WTO Customs Valuation Art. 8(1)(c) hardware-intelligence decoupler, and TAA (`48 CFR § 25.4`) pre-solicitation `SAM.gov` + `USASpending` + `EU TED v3` procurement arbitrage MCP.
+Live 4-Blade formal symbolic **Z3 SMT/Optimize** customs exchange, live USITC Chapter 99 Subchapter III U.S. Notes parser (`2026HTSRev24`), persistent cross-entity **`19 U.S.C. § 1313(j)(2)` duty-drawback dark pool** backed by US Census bilateral HTS liquidity & full-market SEC EDGAR XBRL scanning, **SAM.gov / EU TED TAA RFI spec-capture** with USASpending SDVOSB/HUBZone prime teaming, **Post-*Loper Bright* CBP CROSS & CIT `28 U.S.C. § 1581(i)` catalyst terminal**, and **US FTZ (`19 U.S.C. § 81a`) Syndicate Reverse-Auction**.
 
-> **Zero-Fabrication & Non-UPL Boundary**: v2.1.1 eliminates all synthetic fallback lots, placeholder bid prices, static ratio tables, and hardcoded HTS-to-tariff mappings. Every statutory rate is derived dynamically from live official USITC HTS + `releaseList` + `exportList` + `Chapter 99` Subchapter III U.S. Notes PDF (release-keyed disk cache, pure Python stdlib), eCFR, SEC EDGAR EFTS/XBRL, Federal Register, SAM.gov Detail, USASpending, and EU TED v3 feeds plus caller-supplied CBP Form 7501 lots or BOMs (emitting `null` when upstream/caller figures are absent). Designed exclusively for licensed customs brokers (`19 CFR § 111`), trade counsel (`28 U.S.C. § 1581`), and certified procurement teams.
+- **Live Public HTTPS Exchange API & Streamable HTTP MCP**: https://tariff.fastmesh.dev (`POST https://tariff.fastmesh.dev/mcp`)
+- **Interactive 4-Blade Web Exchange Portal**: https://pjrpjr.github.io/sovereign-tariff-fleet/
+- **Official MCP Registry**: `io.github.pjrpjr/sovereign-tariff-fleet@3.0.0` (`https://registry.modelcontextprotocol.io/v0.1/servers?search=sovereign-tariff-fleet`)
 
-## Capabilities (v2.1.1)
+> **Zero-Fabrication & Statutory Compliance Boundary**: v3.0.0 emits zero synthetic fallback lots, placeholder bid prices, keyword-adder theater, or static corridor ratio tables. Every rate, trade flow, filing, solicitation, ruling, and FTZ record is ingested live from official `.gov`/EU APIs (`hts.usitc.gov`, `api.census.gov`, `efts.sec.gov`, `data.sec.gov`, `cbp.gov`, `sam.gov`, `api.usaspending.gov`, `api.ted.europa.eu`, `cit.uscourts.gov`, `federalregister.gov`, `ofis.trade.gov`) plus caller-supplied CBP Form 7501 lots or BOMs (`null` whenever omitted). Binding CBP ACE filings require a licensed US Customs Broker (`19 CFR § 111`), binding federal offers require an active SAM.gov prime (`48 CFR § 9.1` / SDVOSB teaming), and CIT appearances require admitted US trade counsel (`CIT Rule 74`).
 
-1. **Live USITC Chapter 99 Subchapter III U.S. Notes Ingestion (`usitc_ch99_notes.py`)**:
-   - Pure Python stdlib PDF `/ObjStm` + `/FlateDecode` parser ingesting live official `hts.usitc.gov/reststop/releaseList`, `exportList` (`9903.01.01–9903.99.99`), and `Chapter 99` PDF with release-keyed atomic disk caching (`usitc-ch99-notes-index/1.3`, `~7.6s` cold / `~5ms` warm inside isolated `python3 -I` under `RLIMIT_AS=768MB` at `56.9 MB` peak RSS, zero external binaries, zero hardcoded HTS lookup tables).
-   - Evaluates temporal status (active vs suspended/expired/future across Notes 2, 5, 14, 17, 18 and `exportList` superior-row indent headers/footnotes), active USTR Section 301 exclusions (`Note 20(vvv)/(www)` -> `9903.88.69`/`.70`), Section 301 Lists 1–4A (`Note 20`, including `9903.88.04` Note 20(g) partial subheadings with 10-digit stat carve-out caveats) & 2024–2026 increases (`Note 31`), Section 232 Auto Parts (`Note 33` with USMCA `MX`/`CA` `0%` exemption and EU/KR/JP `15%` / UK `10%` caps), Section 232 Steel/Aluminum/Copper (`Note 16`, confining UK `9903.82.04` 25% cap strictly to aluminum/steel), Section 232 Timber/Wood Furniture/Cabinets (`Note 37`), Section 232 Medium/Heavy Trucks & Buses (`Note 38`), conditional AI-GPU Section 232 caveats (`Note 39`), Section 232 Solar/Polysilicon (`Note 42` Proclamation 11052 `9903.45.40–53`, strictly barred from `1313(j)(2)` drawback), Brazil Section 301 (`Note 50`), and multi-economy Section 301 (`Note 52` with `9903.05.86–97` global, pharma, USMCA, and country-specific exemptions), enforcing hub-aware multi-authority stacking (`max` within authority group, `sum` across distinct authorities).
-2. **Stage 1 — Substitution Unused Merchandise Drawback (`19 U.S.C. § 1313(j)(2)`)**:
-   - Symbolic Z3 SMT (`z3.Int`, `z3.Real`, `z3.Bool`, `z3.Optimize`, `unsat_core=True`) and exact-`Fraction` pure-LIA global bipartite matcher enforcing 8-digit HTSUS equality, 5-year statutory window (`19 CFR § 190.32`), unused-in-US status, possession/transfer chains & `§ 190.82` waivers (`19 CFR § 190.33(b)`), `99%` lesser-of-two per-unit averaging, and mandatory exclusions for AD/CVD and Section 232 (`19 CFR § 190.3(b)`).
-   - In live scan mode without CBP Form 7501 lots, solves the live USITC statutory drawback recovery frontier in basis points (`total_recoverable_refund_usd: null`).
-3. **Stage 2 — Joint Z3 Tariff-Tree, Coupled RVC × WTO Art. 8(1)(c) & FTZ Inverter (`19 CFR §§ 102, 146.65, 182`)**:
-   - Jointly optimizes declared customs hardware valuation under WTO Art. 8(1)(c) and USMCA/FTA Regional Value Content (automatically discovering optimal partial decoupling when full software decoupling would breach RVC), strictly enforces USITC Special FTA indicators (`S`, `SG`, `KR`, `AU`, etc.), and optimizes per-component US FTZ `NPF`/`PF` elections (`19 CFR § 146.65`, locking `PF` on Section 301 / Section 232 / AD-CVD parts and protecting non-inverted low-MFN parts).
-4. **Stage 3 — Live `SAM.gov` Detail + `USASpending` + `EU TED v3` TAA Arbitrage (`48 CFR § 25.4`)**:
-   - Enriches active `SAM.gov` RFIs/Solicitations with real primary NAICS, PSC, solicitation numbers, and contracting-officer POCs, pairs them with live US Treasury `USASpending` historical contract award medians/incumbents, ingests real published `EU TED v3` procedure values/currencies, and runs a Z3 FAR-15 bid-cliff optimizer when real landed cost & benchmark quotes are provided (`null` otherwise).
-5. **Stage 4 — Structured Federal Register *Loper Bright* Classifier & SEC EDGAR XBRL Corridor Engine**:
-   - Classifies `Federal Register` notices using official agency authorities, `cfr_references`, `docket_ids`, `page_length`, and live comment/effective deadlines paired with `SEC EDGAR` XBRL audited annual COGS/Revenue/Inventory (`data.sec.gov/api/xbrl/companyfacts`) and USITC/Z3 corridor rates.
+## 4-Blade Sovereignty Exchange Architecture (v3.0.0)
 
-## Quickstart (CLI & Stdio MCP)
+1. **Blade 0 — Live USITC Chapter 99 Notes & Joint Z3 Tariff-Tree X-Ray (`usitc_ch99_notes.py`, `z3_core.py`, `dossier_and_clearing.py`)**:
+   - Pure-stdlib USITC Chapter 99 Subchapter III U.S. Notes PDF + `releaseList` + `exportList` parser covering Notes 16, 20, 31, 33, 37, 38, 39, 42, 50, 52 (active vs suspended/expired, hub-aware non-stacking, Section 232 drawback exclusions).
+   - Joint Z3 `Optimize` over BOM tariff shifts, coupled USMCA/FTA RVC × WTO Art. 8(1)(c) hardware-intelligence decoupling, and US FTZ `19 CFR § 146.65` PF-guarded NPF elections.
+2. **Blade 1 — Cross-Entity `19 U.S.C. § 1313(j)(2)` Duty-Drawback Exchange (`drawback_exchange.py`)**:
+   - Persistent SQLite WAL orderbook (`DrawbackExchange`) matching taxed Party A import lots with unused Party B export lots under Z3 symbolic rules (8-digit HTS equality, 5-year leap-aware window, `19 U.S.C. § 1313(j)(4)` USMCA CA/MX bar, Sec.232/AD-CVD exclusion, `19 CFR § 190.33(b)` possession/waiver chain, `99%` lesser-of-two cap) with CBP Form 7551 / ACE Disclaim-Notice / Transfer-Certificate clearing dossiers + SHA-256 receipts.
+   - Live **US Census Bureau International Trade API** bilateral CN imports vs non-USMCA exports liquidity pool fused with live USITC Ch.99 drawback-eligible rates.
+   - Live full-market **SEC EDGAR EFTS + XBRL** tariff-bleed & refund leaderboard (`>=25` ranked public issuers with verbatim filing excerpts) + live **CBP Licensed Customs Broker** directory (`cbp.gov`).
+3. **Blade 2 — Pre-Solicitation SAM.gov / EU TED TAA RFI Spec-Capture & SDVOSB Prime Teaming (`govcon_spec_capture.py`)**:
+   - Live deep harvester for active SAM.gov Sources Sought (`r`) & Presolicitation (`p`) notices + downloadable `.docx`/`.pdf` SOW extracts + EU TED v3 hardware tenders.
+   - Live **USASpending.gov** NAICS/PSC incumbent award history & active SAM/UEI small-business (`SDVOSB`, `HUBZone`, `8(a)`, `WOSB`) prime-contractor teaming matcher (bypassing `G-39` UEI/CAGE wall via back-to-back FAR 52.219-14 subcontracts).
+   - CO-ready TAA RFI technical capability & spec-shaping packet compiler (Z3 `z3.Real`/`z3.Optimize` prime/sub split when caller BOM supplied; `null` + `CALLER_BOM_QUOTE_REQUIRED` otherwise).
+4. **Blade 3 — Post-*Loper Bright* CBP CROSS & CIT `28 U.S.C. § 1581(i)` Catalyst Terminal (`loper_bright_alpha.py`)**:
+   - Live CBP CROSS status + Customs Bulletin `19 U.S.C. § 1625(c)` proposed revocations/modifications + **US Court of International Trade** (`cit.uscourts.gov` + GovInfo RSS) opinions + **Federal Register** statutory notices paired with Z3 claim-origination economics (`is_public=0` private alpha + public summary).
+5. **Blade 4 — Global Tariff-Bleed Syndicate & US FTZ Reverse-Auction (`ftz_syndicate.py`)**:
+   - Live official **US FTZ Board Grantee Directory** (`260+` active US zones) + Z3 live inverted-tariff spread discovery (`19 U.S.C. § 81a` / `19 CFR § 146.65`, PF-locked on Sec.301/Sec.232/AD-CVD).
+   - Persistent SQLite **Corridor Reverse-Auction RFP & Bid Ledger** (`CorridorReverseAuctionLedger`) with Z3 Pareto frontier ranking across competing US FTZ, USMCA (`MX`/`CA`), and EU (`PL`) corridor bids.
+6. **Zero-License Clearinghouse & Public HTTPS Exchange (`exchange_server.py`, `outreach_and_clearing.py`, `hunter_daemon.py`)**:
+   - Non-loopback (`0.0.0.0:18896`) REST + CORS + Streamable HTTP MCP server exposed publicly at `https://tariff.fastmesh.dev` via FastMesh Gateway.
+   - Signed SHA-256 zero-license intake ledger (`ClearingIntakeLedger`), verified multi-rail email dispatch (Resend `tariff@fastmesh.dev` -> AgentMail `clearing-desk@agentmail.to`), live verified Creem Merchant-of-Record products, and Base Mainnet USDC x402 Causal Bazaar cards.
+
+## Quickstart (CLI, Public Exchange Server & MCP)
 
 ```bash
 pip install "git+https://github.com/pjrpjr/sovereign-tariff-fleet.git"
-# Optional full Z3 SMT solver support (runs pure-stdlib exact-Fraction fallback without extras):
 pip install "sovereign-tariff-fleet[z3]"
 
-# Live 4-stage X-Ray across USITC HTS/Ch.99, SEC EDGAR XBRL, SAM.gov+USASpending, EU TED v3, Federal Register
+# Live 4-stage tariff X-Ray
 tariff-xray 8507.60
-tariff-xray 8541.43 --bom-json my_bom.json --lots-json my_cbp7501_lots.json
 
-# Run as zero-dependency stdio MCP server
+# Run the unified 4-Blade Exchange HTTP + CORS + Streamable HTTP MCP server
+tariff-exchange --host 0.0.0.0 --port 18896
+
+# Or run as zero-dependency stdio MCP server
 sovereign-tariff-fleet --mcp-stdio
 ```
 
-## Live Hosted Clearing, Registries & Prospect Dossiers
+## Live Hosted Clearing & Settlement Rails
 
-- **Portal & Release**: https://pjrpjr.github.io/sovereign-tariff-fleet/ · https://github.com/pjrpjr/sovereign-tariff-fleet
-- **Official MCP Registry**: `io.github.pjrpjr/sovereign-tariff-fleet@2.1.1` (`active`, `isLatest: true` — `https://registry.modelcontextprotocol.io/v0.1/servers?search=sovereign-tariff-fleet`)
-- **Causal Bazaar x402 Streamable HTTP Endpoints** (`eip155:8453` Base Mainnet USDC, `10%` ArchiveCache repeat pricing, `$0` fail-closed):
+- **Live 4-Blade Public Exchange & MCP**: https://tariff.fastmesh.dev (`POST https://tariff.fastmesh.dev/mcp`)
+- **Interactive Web Portal**: https://pjrpjr.github.io/sovereign-tariff-fleet/
+- **Causal Bazaar x402 MCP Endpoints (`eip155:8453` Base Mainnet USDC)**:
   - `z3_hts_tariff_drawback_inverter_live` (`$0.25`): `https://bazaar.fastmesh.dev/x402/cards/z3_hts_tariff_drawback_inverter_live/mcp` ([card](https://bazaar.fastmesh.dev/card/z3_hts_tariff_drawback_inverter_live))
   - `crossborder_rfi_taa_arbitrage_fleet_live` (`$0.50`): `https://bazaar.fastmesh.dev/x402/cards/crossborder_rfi_taa_arbitrage_fleet_live/mcp` ([card](https://bazaar.fastmesh.dev/card/crossborder_rfi_taa_arbitrage_fleet_live))
-- **SEC EDGAR Contingency Dossiers**: [`dossiers/`](./dossiers/) (`VICR`, `RVP`, `KOSS`, `HELE`)
+- **Verified Creem Merchant-of-Record Checkout Products**:
+  - Drawback Recovery Pack (`$650`): https://www.creem.io/product/prod_1AySzLcSS153wW0AF8tqIN
+  - Sovereign Corridor Enterprise (`$1,495`): https://www.creem.io/product/prod_1cDTrmoUWr9YfVzLLLhZjD
+  - FTZ Syndicate Monopsony (`$1,495`): https://www.creem.io/product/prod_6GldoC4Con1vRWL4yx2ofr
 - **License**: MIT

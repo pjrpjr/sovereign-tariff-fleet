@@ -1,15 +1,32 @@
-"""Zero-dependency Stdio JSON-RPC 2.0 MCP Server & CLI for Sovereign Tariff Fleet (v2.0)."""
+"""Zero-dependency Stdio JSON-RPC 2.0 MCP Server & CLI for Sovereign Tariff Fleet (v3.0.0)."""
 
 from __future__ import annotations
 
 import argparse
 from dataclasses import replace
+from fractions import Fraction
 import json
 from pathlib import Path
 import sys
 from typing import Any
 
 from .dossier_and_clearing import run_live_tariff_xray
+from .drawback_exchange import (
+    DrawbackExchange,
+    fetch_hts_bilateral_liquidity,
+    scan_sec_drawback_leaderboard,
+)
+from .ftz_syndicate import (
+    create_syndicate_rfp,
+    discover_live_ftz_inverted_tariff,
+    fetch_us_ftz_grantee_directory,
+    list_syndicate_auctions,
+    submit_corridor_bid,
+)
+from .govcon_spec_capture import (
+    draft_co_rfi_response,
+    run_govcon_rfi_capture_pipeline,
+)
 from .live_feeds import (
     fetch_eu_ted_tenders,
     fetch_federal_register,
@@ -17,6 +34,7 @@ from .live_feeds import (
     fetch_sec_edgar_tariff_filers,
     fetch_usitc_hts,
 )
+from .loper_bright_alpha import get_cross_cit_catalysts
 from .models import (
     BOMComponent,
     DrawbackExportLot,
@@ -25,27 +43,35 @@ from .models import (
     parse_optional_fraction,
     to_fraction,
 )
+from .outreach_and_clearing import (
+    get_clearing_catalog,
+    process_clearing_intake,
+)
 from .z3_core import (
     invert_tariff_tree,
     prove_drawback_match_and_optimize,
     solve_taa_rfi_arbitrage,
 )
 
+SERVER_VERSION = "3.0.0"
+
 MCP_INSTRUCTIONS = (
-    "Sovereign Tariff, Duty Drawback (19 U.S.C. 1313(j)(2)) & TAA Procurement Arbitrage MCP v2.0. "
-    "Uses real symbolic Z3 SMT/Optimize solvers with zero synthetic fallback numbers. "
-    "Use `tariff_xray` for live USITC HTS/Ch.99 + SEC EDGAR XBRL + SAM.gov/USASpending/EU TED analysis, "
-    "`drawback_substitution_prove` for Z3 statutory drawback matching on real CBP 7501 lots, "
-    "`tariff_tree_invert` for joint Z3 BOM/FTZ/RVC/WTO-Art8 decoupling, "
-    "and `rfi_taa_capture_scan` for live TAA pre-solicitation GovCon RFI spec capture."
+    "Sovereign Tariff & 4-Blade Sovereignty Exchange MCP v3.0.0. "
+    "Uses real symbolic Z3 SMT/Optimize solvers and live official .gov/EU feeds with zero synthetic fallback numbers. "
+    "Blade 0: `tariff_xray`, `drawback_substitution_prove`, `tariff_tree_invert`, `rfi_taa_capture_scan`. "
+    "Blade 1: `drawback_exchange_liquidity`, `drawback_exchange_orderbook`, `sec_drawback_leaderboard`. "
+    "Blade 2: `govcon_rfi_spec_capture`. "
+    "Blade 3: `loper_bright_cross_cit_catalysts`. "
+    "Blade 4: `ftz_syndicate_corridor`. "
+    "Clearing: `clearing_intake_submit`."
 )
 
 TOOLS: list[dict[str, Any]] = [
     {
         "name": "tariff_xray",
         "description": (
-            "Live end-to-end 4-stage X-Ray across USITC HTS/Ch.99, SEC EDGAR XBRL 301/drawback filers, "
-            "SAM.gov RFIs + USASpending NAICS history, EU TED v3 valued tenders, and real Z3 statutory solvers "
+            "Live end-to-end 4-stage X-Ray across USITC HTS/Ch.99 Notes, SEC EDGAR XBRL 301/drawback filers, "
+            "SAM.gov Detail + USASpending benchmarks, EU TED v3 tenders, and real Z3 statutory solvers "
             "(accepts optional real CBP 7501 lots / BOM; emits None instead of synthetic fallback numbers when omitted)."
         ),
         "inputSchema": {
@@ -115,6 +141,121 @@ TOOLS: list[dict[str, Any]] = [
             },
         },
     },
+    {
+        "name": "drawback_exchange_liquidity",
+        "description": "Blade 1: Query live US Census International Trade API bilateral CN imports vs non-USMCA exports + USITC Ch.99 drawback-eligible rate for any 6/8/10-digit HTS code.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "hts_code": {"type": "string", "default": "8507.60"},
+                "period": {"type": "string"},
+                "include_usitc": {"type": "boolean", "default": True},
+            },
+            "required": ["hts_code"],
+        },
+    },
+    {
+        "name": "drawback_exchange_orderbook",
+        "description": "Blade 1: Interact with the persistent SQLite 19 U.S.C. 1313(j)(2) Cross-Entity Drawback Orderbook (action='orderbook' | 'submit_lot' | 'match').",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "action": {"type": "string", "enum": ["orderbook", "submit_lot", "match"], "default": "orderbook"},
+                "hts8": {"type": "string"},
+                "lot": {"type": "object"},
+                "commit": {"type": "boolean", "default": False},
+                "contingency_fee_bps": {"type": "integer", "default": 2000},
+                "importer_net_split_bps": {"type": "integer", "default": 6000},
+                "include_broker_referrals": {"type": "boolean", "default": False},
+            },
+        },
+    },
+    {
+        "name": "sec_drawback_leaderboard",
+        "description": "Blade 1: Full-market SEC EDGAR EFTS + XBRL scanner across >=25 ranked public issuers disclosing Section 301 / duty drawback / IEEPA tariff refunds.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "limit": {"type": "integer", "default": 30},
+                "enrich_xbrl_count": {"type": "integer", "default": 25},
+                "fetch_excerpts_count": {"type": "integer", "default": 6},
+            },
+        },
+    },
+    {
+        "name": "govcon_rfi_spec_capture",
+        "description": "Blade 2: Live SAM.gov Sources Sought/Presolicitation SOW harvester + USASpending SDVOSB/HUBZone prime matcher + CO-ready TAA RFI compiler (action='packets' | 'draft').",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "action": {"type": "string", "enum": ["packets", "draft"], "default": "packets"},
+                "query": {"type": "string", "default": "inverter OR battery OR sensor"},
+                "notice_id": {"type": "string"},
+                "hts_code": {"type": "string"},
+                "proposed_origin_iso2": {"type": "string", "default": "MX"},
+                "max_packets": {"type": "integer", "default": 3},
+                "incumbent_benchmark_unit_usd": {"type": "number"},
+                "our_landed_taa_unit_usd": {"type": "number"},
+                "estimated_quantity": {"type": "integer"},
+            },
+        },
+    },
+    {
+        "name": "loper_bright_cross_cit_catalysts",
+        "description": "Blade 3: Post-Loper Bright live CBP CROSS / Customs Bulletin 19 U.S.C. 1625(c) revocations + US Court of International Trade (28 U.S.C. 1581(i)) opinions + Federal Register statutory catalyst dossier.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "hts": {"type": "string", "default": "8507.60"},
+                "query": {"type": "string", "default": ""},
+                "is_public": {"type": "integer", "default": 1},
+                "max_bulletins": {"type": "integer", "default": 3},
+                "affected_import_value_usd": {"type": "number"},
+            },
+        },
+    },
+    {
+        "name": "ftz_syndicate_corridor",
+        "description": "Blade 4: Official US FTZ Board grantee directory, Z3 live inverted-tariff NPF/PF discovery (19 CFR 146.65), and Global Tariff-Bleed Syndicate Reverse-Auction RFP/bid engine (action='zones' | 'inverted_tariff' | 'auctions' | 'create_rfp' | 'submit_bid').",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "action": {
+                    "type": "string",
+                    "enum": ["zones", "inverted_tariff", "auctions", "create_rfp", "submit_bid"],
+                    "default": "zones",
+                },
+                "state": {"type": "string"},
+                "port_query": {"type": "string"},
+                "query": {"type": "string"},
+                "limit": {"type": "integer", "default": 50},
+                "finished_hts": {"type": "string"},
+                "component_specs": {"type": "array"},
+                "component_hts_list": {"type": "array", "items": {"type": "string"}},
+                "reexport_share": {"type": "number", "default": 0},
+                "rfp": {"type": "object"},
+                "bid": {"type": "object"},
+            },
+        },
+    },
+    {
+        "name": "clearing_intake_submit",
+        "description": "Zero-license signed SHA-256 clearing, broker referral, SDVOSB prime teaming, CIT counsel, or FTZ syndicate intake returning verified Creem & Base USDC x402 links (or action='catalog').",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "action": {"type": "string", "enum": ["submit", "catalog"], "default": "submit"},
+                "intake_type": {"type": "string"},
+                "counterparty_name": {"type": "string"},
+                "counterparty_email": {"type": "string"},
+                "hts_code": {"type": "string"},
+                "solicitation_or_ref": {"type": "string"},
+                "declared_value_usd": {"type": "number"},
+                "contingency_bps": {"type": "integer"},
+                "notes": {"type": "string"},
+            },
+        },
+    },
 ]
 
 
@@ -151,7 +292,7 @@ def _parse_export_lots(raw_list: list[dict[str, Any]]) -> list[DrawbackExportLot
             same_party_as_importer=bool(e.get("same_party_as_importer", False)),
             documented_possession_transfer_chain=bool(e.get("documented_possession_transfer_chain", False)),
             waiver_19cfr_190_82_signed=bool(e.get("waiver_19cfr_190_82_signed", False)),
-            destination_iso2=str(e.get("destination_iso2", "CA")),
+            destination_iso2=str(e.get("destination_iso2", "DE")),
         )
         for e in raw_list
     ]
@@ -202,7 +343,14 @@ def _parse_origin_scenario(args: dict[str, Any]) -> OriginSplitScenario:
     )
 
 
-def handle_tool_call(name: str, args: dict[str, Any]) -> dict[str, Any]:
+def handle_tool_call(
+    name: str,
+    args: dict[str, Any],
+    *,
+    state_dir: Path | None = None,
+) -> dict[str, Any]:
+    sdir = (state_dir or (Path.home() / ".sovereign-tariff-fleet")).expanduser().resolve()
+
     if name == "tariff_xray":
         imps = _parse_import_lots(args["imports"]) if args.get("imports") else None
         exps = _parse_export_lots(args["exports"]) if args.get("exports") else None
@@ -249,6 +397,112 @@ def handle_tool_call(name: str, args: dict[str, Any]) -> dict[str, Any]:
             opps,
             proposed_origin_iso2=str(args.get("proposed_origin_iso2") or "MX"),
         )
+    if name == "drawback_exchange_liquidity":
+        return fetch_hts_bilateral_liquidity(
+            str(args.get("hts_code") or "8507.60"),
+            period=str(args["period"]) if args.get("period") else None,
+            include_usitc=bool(args.get("include_usitc", True)),
+        )
+    if name == "drawback_exchange_orderbook":
+        ex = DrawbackExchange(sdir / "drawback_exchange.sqlite3")
+        action = str(args.get("action") or "orderbook").strip().lower()
+        if action == "submit_lot":
+            lot = args.get("lot") if isinstance(args.get("lot"), dict) else args
+            return ex.submit_lot(lot)
+        if action == "match":
+            return ex.match_orderbook(
+                hts8=str(args["hts8"]) if args.get("hts8") else None,
+                commit=bool(args.get("commit", False)),
+                contingency_fee_bps=int(args.get("contingency_fee_bps", 2000)),
+                importer_net_split_bps=int(args.get("importer_net_split_bps", 6000)),
+                include_broker_referrals=bool(args.get("include_broker_referrals", False)),
+            )
+        return ex.get_orderbook(hts8=str(args["hts8"]) if args.get("hts8") else None)
+    if name == "sec_drawback_leaderboard":
+        return scan_sec_drawback_leaderboard(
+            limit=int(args.get("limit", 30)),
+            enrich_xbrl_count=int(args.get("enrich_xbrl_count", 25)),
+            fetch_excerpts_count=int(args.get("fetch_excerpts_count", 6)),
+        )
+    if name == "govcon_rfi_spec_capture":
+        action = str(args.get("action") or "packets").strip().lower()
+        if action == "draft":
+            return draft_co_rfi_response(
+                notice_id=str(args.get("notice_id") or ""),
+                hts_code=str(args.get("hts_code") or ""),
+                proposed_origin_iso2=str(args.get("proposed_origin_iso2") or "MX"),
+                incumbent_benchmark_unit_usd=args.get("incumbent_benchmark_unit_usd"),
+                our_landed_taa_unit_usd=args.get("our_landed_taa_unit_usd"),
+                estimated_quantity=int(args["estimated_quantity"]) if args.get("estimated_quantity") else None,
+            )
+        return run_govcon_rfi_capture_pipeline(
+            query=str(args.get("query") or "inverter OR battery OR sensor"),
+            max_packets=int(args.get("max_packets", 3)),
+            proposed_origin_iso2=str(args.get("proposed_origin_iso2") or "MX"),
+            incumbent_benchmark_unit_usd=parse_optional_fraction(args.get("incumbent_benchmark_unit_usd")),
+            our_landed_taa_unit_usd=parse_optional_fraction(args.get("our_landed_taa_unit_usd")),
+        )
+    if name == "loper_bright_cross_cit_catalysts":
+        return get_cross_cit_catalysts(
+            str(args.get("hts") or "8507.60"),
+            query=str(args.get("query") or ""),
+            is_public=int(args.get("is_public", 1)),
+            max_bulletins=int(args.get("max_bulletins", 3)),
+            affected_import_value_usd=parse_optional_fraction(args.get("affected_import_value_usd")),
+        )
+    if name == "ftz_syndicate_corridor":
+        action = str(args.get("action") or "zones").strip().lower()
+        auction_db = sdir / "ftz_auctions.sqlite3"
+        if action == "zones":
+            return fetch_us_ftz_grantee_directory(
+                state=str(args.get("state") or ""),
+                port_query=str(args.get("port_query") or ""),
+                query=str(args.get("query") or ""),
+                limit=int(args.get("limit", 50)),
+            )
+        if action == "inverted_tariff":
+            specs = args.get("component_specs")
+            if not specs and isinstance(args.get("component_hts_list"), list):
+                specs = [{"hts_code": str(h).strip(), "origin_iso2": "CN"} for h in args["component_hts_list"] if str(h).strip()]
+            reexp = parse_optional_fraction(args.get("reexport_share")) or Fraction(0)
+            return discover_live_ftz_inverted_tariff(
+                finished_hts=str(args.get("finished_hts") or "8708.29.15"),
+                component_specs=specs or [],
+                reexport_share=reexp,
+            )
+        if action == "create_rfp":
+            rfp = args.get("rfp") if isinstance(args.get("rfp"), dict) else args
+            return create_syndicate_rfp(
+                cohort_name=str(rfp.get("cohort_name") or ""),
+                finished_hts=str(rfp.get("finished_hts") or ""),
+                component_hts_codes=rfp.get("component_hts_codes") or (),
+                aggregated_annual_import_usd=rfp.get("aggregated_annual_import_usd"),
+                aggregated_annual_units=rfp.get("aggregated_annual_units"),
+                reexport_share=rfp.get("reexport_share", 0),
+                db_path=auction_db,
+            )
+        if action == "submit_bid":
+            bid = args.get("bid") if isinstance(args.get("bid"), dict) else args
+            return submit_corridor_bid(
+                rfp_id=str(bid.get("rfp_id") or ""),
+                bidder_name=str(bid.get("bidder_name") or ""),
+                corridor_type=str(bid.get("corridor_type") or "US_FTZ"),
+                jurisdiction_iso2=str(bid.get("jurisdiction_iso2") or "US"),
+                effective_duty_rate_pct=bid.get("effective_duty_rate_pct", 0),
+                annual_fixed_fee_usd=bid.get("annual_fixed_fee_usd", 0),
+                handling_fee_per_unit_usd=bid.get("handling_fee_per_unit_usd", 0),
+                turnaround_days=int(bid.get("turnaround_days", 14)),
+                committed_quota_units=int(bid.get("committed_quota_units", 0)),
+                contact_email=str(bid.get("contact_email") or ""),
+                notes=str(bid.get("notes") or ""),
+                db_path=auction_db,
+            )
+        return list_syndicate_auctions(limit=int(args.get("limit", 50)), db_path=auction_db)
+    if name == "clearing_intake_submit":
+        action = str(args.get("action") or "submit").strip().lower()
+        if action == "catalog":
+            return get_clearing_catalog()
+        return process_clearing_intake(args, db_path=sdir / "clearing_intakes.sqlite3")
     raise ValueError(f"Unknown tool: {name}")
 
 
@@ -273,10 +527,12 @@ def serve_stdio_mcp() -> int:
                 "result": {
                     "protocolVersion": "2024-11-05",
                     "capabilities": {"tools": {}},
-                    "serverInfo": {"name": "sovereign-tariff-fleet", "version": "2.1.1"},
+                    "serverInfo": {"name": "sovereign-tariff-fleet", "version": SERVER_VERSION},
                     "instructions": MCP_INSTRUCTIONS,
                 },
             }
+        elif method == "ping":
+            resp = {"jsonrpc": "2.0", "id": req_id, "result": {}}
         elif method == "tools/list":
             resp = {"jsonrpc": "2.0", "id": req_id, "result": {"tools": TOOLS}}
         elif method == "tools/call":
@@ -288,7 +544,7 @@ def serve_stdio_mcp() -> int:
                 resp = {
                     "jsonrpc": "2.0",
                     "id": req_id,
-                    "result": {"content": [{"type": "text", "text": json.dumps(res, ensure_ascii=False)}]},
+                    "result": {"content": [{"type": "text", "text": json.dumps(res, ensure_ascii=False, default=str)}]},
                 }
             except Exception as exc:
                 resp = {
@@ -304,7 +560,7 @@ def serve_stdio_mcp() -> int:
 
 
 def xray_cli() -> int:
-    ap = argparse.ArgumentParser(description="Instant Uncastrated Sovereign Tariff & Drawback X-Ray CLI v2.0")
+    ap = argparse.ArgumentParser(description="Instant Uncastrated Sovereign Tariff & Drawback X-Ray CLI v3.0")
     ap.add_argument("query", nargs="?", default="8507.60")
     ap.add_argument("--sam-query", default="inverter OR sensor OR router")
     ap.add_argument("--proposed-origin", default="MX", help="Candidate TAA assembly hub ISO-2 (default: MX)")
@@ -338,13 +594,16 @@ def xray_cli() -> int:
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description="Sovereign Tariff Fleet MCP & CLI v2.0")
+    ap = argparse.ArgumentParser(description="Sovereign Tariff Fleet MCP & CLI v3.0")
     ap.add_argument("--mcp-stdio", action="store_true", help="Run JSON-RPC 2.0 stdio MCP server")
     ap.add_argument("--xray", default="", help="Run live 4-stage tariff X-Ray for HTS/keyword")
     ap.add_argument("--hts", default="", help="Quick live USITC HTS lookup")
     ap.add_argument("--sec-bleed", action="store_true", help="Scan SEC EDGAR Section 301 & drawback filers with XBRL")
     ap.add_argument("--sam-rfi", default="", help="Scan active SAM.gov RFI/Sources Sought + USASpending history")
     ap.add_argument("--fedreg", default="", help="Scan Federal Register notices")
+    ap.add_argument("--liquidity", default="", help="Blade 1: Live Census bilateral 1313(j)(2) liquidity for HTS")
+    ap.add_argument("--cross-cit", default="", help="Blade 3: Live CBP CROSS + CIT + Federal Register catalysts for HTS")
+    ap.add_argument("--ftz-zones", action="store_true", help="Blade 4: Fetch live official US FTZ Board grantee directory")
     args = ap.parse_args()
 
     if args.mcp_stdio:
@@ -368,6 +627,15 @@ def main() -> int:
         return 0
     if args.fedreg:
         print(json.dumps(fetch_federal_register(args.fedreg), indent=2, ensure_ascii=False))
+        return 0
+    if args.liquidity:
+        print(json.dumps(fetch_hts_bilateral_liquidity(args.liquidity), indent=2, ensure_ascii=False, default=str))
+        return 0
+    if args.cross_cit:
+        print(json.dumps(get_cross_cit_catalysts(args.cross_cit), indent=2, ensure_ascii=False, default=str))
+        return 0
+    if args.ftz_zones:
+        print(json.dumps(fetch_us_ftz_grantee_directory(limit=50), indent=2, ensure_ascii=False, default=str))
         return 0
     return serve_stdio_mcp()
 

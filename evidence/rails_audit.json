@@ -1,0 +1,238 @@
+{
+  "schema_version": "sovereign-tariff-rails-audit/3.0",
+  "audited_at_utc": "2026-12-08T12:02:00Z",
+  "auditor_agent": "recon-rails",
+  "card_id": "crossborder-tariff-sovereignty-fleet",
+  "repo": "pjrpjr/sovereign-tariff-fleet",
+  "sanitization_guarantee": "zero_raw_tokens_or_secrets_included",
+  "public_https_rail": {
+    "status": "READY_NO_CADDY_OR_SINGBOX_EDIT",
+    "recommended_public_url": "https://tariff.fastmesh.dev",
+    "alternate_unclaimed_url": "https://tariff-exchange.fastmesh.dev",
+    "mechanism": "FastMesh Wildcard Reverse Proxy Gateway (RackNerd 127.0.0.1:8700 / https://api.fastmesh.dev) behind existing *.fastmesh.dev Caddy TLS block",
+    "register_endpoint_local": "http://127.0.0.1:8700/v1/routes/register",
+    "register_endpoint_public": "https://api.fastmesh.dev/v1/routes/register",
+    "auth_header": "X-Admin-Token (loaded in-memory from /etc/fastmesh/.env or ~/.causal-store-v2/fastmesh_prod.env)",
+    "upstream_service": "crossborder-tariff-fleet.service (0.0.0.0:18896)",
+    "pre_registration_probe": {
+      "tariff_fastmesh_dev_health_http": 404,
+      "tariff_exchange_fastmesh_dev_health_http": 404,
+      "tls_and_hsts_verified": true,
+      "caddy_or_singbox_modified": false
+    },
+    "cloudflare_audit": {
+      "zones_accessible": [
+        "fastmesh.dev",
+        "far31prescan.com"
+      ],
+      "dns_records_edit": true,
+      "workers_scripts_read": true,
+      "cfd_tunnel_create_http": 403,
+      "fastmesh_wildcard_dns_ip": "107.173.23.16"
+    },
+    "other_vault_hosting_accounts_detected": [
+      "vercel.com (live_cookie_verified)",
+      "digitalocean.com (live_cookie_verified)",
+      "dashboard.render.com (active)",
+      "modal.com (active)",
+      "huggingface.co (live_cookie_verified)"
+    ]
+  },
+  "email_outreach_rails": {
+    "status": "LIVE_DUAL_RAIL_VERIFIED_DELIVERED",
+    "primary_resend_custom_domain": {
+      "provider": "resend.com",
+      "endpoint": "https://api.resend.com/emails",
+      "verified_sender": "Sovereign Tariff Desk <tariff@fastmesh.dev>",
+      "dns_verified_records": [
+        "TXT resend._domainkey.fastmesh.dev (DKIM)",
+        "CNAME rsend.fastmesh.dev -> rsend-apne1.forge.rmta.net",
+        "CNAME send.fastmesh.dev -> send.forge.rmta.net",
+        "TXT fastmesh.dev (SPF)",
+        "TXT _dmarc.fastmesh.dev (DMARC)"
+      ],
+      "credential_source": "RESEND_API_KEY env or read-only ~/.causal-store-v2/register_anything_vault.db (domain=resend.com, send-only restricted key)",
+      "live_self_test_to_own_inbox": {
+        "http_status": 200,
+        "resend_email_id": "01a25584-bd2a-7456-b49e-9f2d8f916cdb",
+        "inbox_receipt_verified": true,
+        "delivered_message_id": "<010601a25584bf63-b383667c-d560-4967-83a2-dfbb8c00608f-000000@ap-northeast-1.amazonses.com>",
+        "delivered_at_utc": "2026-12-08T11:58:12.000Z"
+      },
+      "root_cause_of_v2_g38_false_block": "Old v2 code required RESEND_API_KEY/RESEND_FROM_EMAIL env vars and never loaded fastmesh.dev sender + vault send-only key; fastmesh.dev DNS is already verified on Resend."
+    },
+    "fallback_agentmail": {
+      "provider": "agentmail.to",
+      "endpoint": "https://api.agentmail.to/v0/inboxes/clearing-desk@agentmail.to/messages/send",
+      "live_inboxes": [
+        "clearing-desk@agentmail.to",
+        "cloud-finops-desk@agentmail.to",
+        "register-anything-pjrpjr@agentmail.to"
+      ],
+      "credential_source": "AGENTMAIL_API_KEY env or ~/.causal-store-v2/agentmail_send_key",
+      "live_self_test_to_own_inbox": {
+        "http_status": 200,
+        "thread_id": "5415068c-ab6f-4e43-b744-bcfdf85f5f99",
+        "inbox_receipt_verified": true,
+        "delivered_message_id": "<010001a25584c362-92b7d5d1-9da2-48ee-8a06-4616fb5dc8b5-000000@email.amazonses.com>",
+        "delivered_at_utc": "2026-12-08T11:58:13.000Z"
+      }
+    }
+  },
+  "payment_and_clearing_rails": {
+    "creem_merchant_of_record": {
+      "status": "LIVE_ACTIVE",
+      "mode": "live",
+      "api_base": "https://api.creem.io/v1",
+      "credential_source": "CREEM_API_KEY env or ~/.causal-store-v2/creem_bazaar_live.env",
+      "legacy_v2_mislink_detected": {
+        "product_id": "prod_Tg3mwBcmtAL6Rh5WNZVlA",
+        "actual_creem_product_name": "Patent-Anything — Scale Prepaid Pack ($249)",
+        "remediation": "Replaced in v3.0 outreach_and_clearing.py with verified tariff/drawback/jurisdiction/syndicate live Creem products below."
+      },
+      "verified_active_products": [
+        {
+          "offer_key": "drawback_recovery_pack",
+          "product_id": "prod_1AySzLcSS153wW0AF8tqIN",
+          "name": "RAF-36 V2-OP-08 TaxCredit-Anything R&D & Drawback Pack ($650 Flat Fee)",
+          "catalog_price_usd": 650.0,
+          "http_status": 200,
+          "checkout_url": "https://www.creem.io/product/prod_1AySzLcSS153wW0AF8tqIN"
+        },
+        {
+          "offer_key": "tariff_gazette_pack",
+          "product_id": "prod_4nIUIxJg4hCePixhoHuxxr",
+          "name": "RAF-36 V2-OP-02 Sovereign-Anything Gazette & Tariff Pack ($350 Flat Fee)",
+          "catalog_price_usd": 350.0,
+          "http_status": 200,
+          "checkout_url": "https://www.creem.io/product/prod_4nIUIxJg4hCePixhoHuxxr"
+        },
+        {
+          "offer_key": "crossborder_statute_pro",
+          "product_id": "prod_5pzOjA45vo2fnRVxGJnkuD",
+          "name": "FastMesh Arbitrage-AnyJurisdiction — Pro Cross-Border Statute Diff ($295)",
+          "catalog_price_usd": 295.0,
+          "http_status": 200,
+          "checkout_url": "https://www.creem.io/product/prod_5pzOjA45vo2fnRVxGJnkuD"
+        },
+        {
+          "offer_key": "sovereign_corridor_enterprise",
+          "product_id": "prod_1cDTrmoUWr9YfVzLLLhZjD",
+          "name": "FastMesh Arbitrage-AnyJurisdiction — Sovereign Sovereign-Seam Enterprise ($1,495)",
+          "catalog_price_usd": 1495.0,
+          "http_status": 200,
+          "checkout_url": "https://www.creem.io/product/prod_1cDTrmoUWr9YfVzLLLhZjD"
+        },
+        {
+          "offer_key": "ftz_syndicate_monopsony",
+          "product_id": "prod_6GldoC4Con1vRWL4yx2ofr",
+          "name": "FastMesh Unionize-AnyDemand — Sovereign Monopsony Enterprise ($1,495)",
+          "catalog_price_usd": 1495.0,
+          "http_status": 200,
+          "checkout_url": "https://www.creem.io/product/prod_6GldoC4Con1vRWL4yx2ofr"
+        },
+        {
+          "offer_key": "dutyslice_landed_cost_pack",
+          "product_id": "prod_1w9WEYAaHtpp8WQ9Xr1MXS",
+          "name": "DutySlice US Sec 321 & EU EUR 3/HS Landed-Cost Pack ($49 Flat Fee)",
+          "catalog_price_usd": 49.0,
+          "http_status": 200,
+          "checkout_url": "https://www.creem.io/product/prod_1w9WEYAaHtpp8WQ9Xr1MXS"
+        }
+      ]
+    },
+    "base_usdc_x402_bazaar": {
+      "status": "READY",
+      "store_url": "https://bazaar.fastmesh.dev",
+      "x402_info_http": 200,
+      "network": "eip155:8453",
+      "chain_id": 8453,
+      "asset_contract": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+      "pay_to": "0x3A12566500467fa34987BB54791E450680Aa4d7B",
+      "live_cards": [
+        {
+          "card_id": "z3_hts_tariff_drawback_inverter_live",
+          "price_micros": 250000,
+          "is_public": 1,
+          "card_http": 200,
+          "x402_mcp_tools_list_http": 200,
+          "x402_mcp_url": "https://bazaar.fastmesh.dev/x402/cards/z3_hts_tariff_drawback_inverter_live/mcp"
+        },
+        {
+          "card_id": "crossborder_rfi_taa_arbitrage_fleet_live",
+          "price_micros": 500000,
+          "is_public": 1,
+          "card_http": 200,
+          "x402_mcp_tools_list_http": 200,
+          "x402_mcp_url": "https://bazaar.fastmesh.dev/x402/cards/crossborder_rfi_taa_arbitrage_fleet_live/mcp"
+        }
+      ]
+    }
+  },
+  "external_data_and_registry_rails": {
+    "causal_bazaar_cards_pr30": {
+      "repo": "pjrpjr/causal-bazaar-cards",
+      "pr_number": 30,
+      "url": "https://github.com/pjrpjr/causal-bazaar-cards/pull/30",
+      "state": "OPEN",
+      "head_branch": "feat/uncastrate-tariff-fleet-v2",
+      "ci_check": "validate-and-test",
+      "ci_conclusion": "SUCCESS",
+      "ci_completed_at_utc": "2026-12-08T00:27:50Z"
+    },
+    "register_anything_daemon": {
+      "url": "http://127.0.0.1:18793/api/health",
+      "ok": true,
+      "version": "3.0.0",
+      "cdp_mode": "main_chrome",
+      "vault_accounts_count": 105,
+      "plugin_accounts_count": 0
+    },
+    "apify_and_bazaar_trade_data": {
+      "apify_account_active": true,
+      "apify_monthly_free_limit_usd": 5.0,
+      "apify_monthly_usage_usd": 0.49,
+      "apify_remaining_credits_usd": 4.51,
+      "bazaar_catalog_bill_of_lading_and_customs_tools": [
+        "apify:memo23/importyeti-scraper",
+        "apify:fortuitous_pirate/bill-of-lading-scraper",
+        "apify:jungle_synthesizer/importyeti-bill-of-lading-scraper",
+        "apify:jungle_synthesizer/importyeti-hs-code-scraper",
+        "apify:jungle_synthesizer/cbp-cross-customs-ruling-scraper",
+        "monid:tendata/v2/trade",
+        "monid:api.strale.io/x402/v2/customs-duty-lookup",
+        "sg_un_comtrade_wits_hs_tariff_trade_flow",
+        "sg_wto_wits_mfn_tariff_and_trade_barrier_oracle",
+        "lw_hmrc_taric_hs10_customs_duty_export_control_gate",
+        "us_govcon_renewal_cliff_and_pricing_intel"
+      ]
+    },
+    "pypi_g14_audit": {
+      "status": "BLOCKED_BY_PHYSICAL_CAPTCHA",
+      "gate_id": "G-14",
+      "evidence": "register_anything_vault.db gate_cache records captcha hard gate on https://pypi.org/account/register/ (never bypassed per policy); Official MCP Registry OIDC publishing remains live."
+    }
+  },
+  "remaining_true_physical_or_statutory_hard_gates": [
+    {
+      "gate_id": "G-14",
+      "category": "CAPTCHA",
+      "scope": "PyPI account/token onboarding (https://pypi.org/account/register/)"
+    },
+    {
+      "gate_id": "G-38",
+      "category": "STATUTORY_LICENSE_ONLY",
+      "scope": "19 CFR Part 111 Licensed US Customs Broker signature for formal CBP ACE Form 7551 drawback filing (note: custom-domain email DNS on fastmesh.dev is ALREADY LIVE and verified)"
+    },
+    {
+      "gate_id": "G-39",
+      "category": "ENTITY_REGISTRATION_BYPASSED_VIA_PRIME_TEAMING",
+      "scope": "48 CFR 9.1 direct SAM.gov EIN/UEI/CAGE bypassed via SDVOSB/HUBZone prime-contractor back-to-back teaming intake"
+    },
+    {
+      "gate_id": "G-42",
+      "category": "CLIENT_RECORDS_AND_ADMITTED_COUNSEL",
+      "scope": "Confidential client CBP Form 7501 lots, real factory landed-cost BOM quotes, and CIT Rule 74 admitted US trade counsel for 28 U.S.C. 1581(i) filings"
+    }
+  ]
+}

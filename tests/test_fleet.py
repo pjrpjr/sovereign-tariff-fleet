@@ -451,8 +451,8 @@ class TestTAARFIAndMCP(unittest.TestCase):
         lines = [json.loads(ln) for ln in out_buf.getvalue().strip().splitlines()]
         self.assertEqual(len(lines), 3)
         self.assertEqual(lines[0]["result"]["serverInfo"]["name"], "sovereign-tariff-fleet")
-        self.assertEqual(lines[0]["result"]["serverInfo"]["version"], "2.1.1")
-        self.assertEqual(len(lines[1]["result"]["tools"]), 4)
+        self.assertEqual(lines[0]["result"]["serverInfo"]["version"], "3.0.0")
+        self.assertGreaterEqual(len(lines[1]["result"]["tools"]), 11)
         tool_out = json.loads(lines[2]["result"]["content"][0]["text"])
         self.assertTrue(tool_out["ok"])
         self.assertTrue(HAS_Z3 or tool_out["solver_backend"] == "exact_fraction")

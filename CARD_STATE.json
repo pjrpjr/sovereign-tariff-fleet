@@ -1,20 +1,22 @@
 {
   "card_id": "crossborder-tariff-sovereignty-fleet",
   "conversation_id": "7bb624d5-5183-44f2-b8e9-df8ff79bdbbf",
-  "version": "2.1.1",
+  "version": "3.0.0",
   "scale": "civilization",
   "layer": "L2_sovereign_organism",
   "tier": "curated",
   "mother": "ultimate-wish-machine",
-  "taste_axioms": ["TG-016", "TG-017", "TG-019", "TG-020", "TG-024", "TG-030", "TG-032"],
+  "taste_axioms": ["TG-016", "TG-017", "TG-019", "TG-020", "TG-024", "TG-030", "TG-032", "TG-033"],
   "stage": "HUNTING_ACTIVE",
   "stranger_cash_usd": 0.0,
   "ambition_contract": "AMBITION_CONTRACT.json",
   "repo_url": "https://github.com/pjrpjr/sovereign-tariff-fleet",
-  "release_url": "https://github.com/pjrpjr/sovereign-tariff-fleet/releases/tag/v2.1.1",
+  "release_url": "https://github.com/pjrpjr/sovereign-tariff-fleet/releases/tag/v3.0.0",
   "portal_url": "https://pjrpjr.github.io/sovereign-tariff-fleet/",
+  "public_exchange_url": "https://tariff.fastmesh.dev",
+  "public_mcp_url": "https://tariff.fastmesh.dev/mcp",
   "llms_txt_url": "https://pjrpjr.github.io/sovereign-tariff-fleet/llms.txt",
-  "mcp_registry_id": "io.github.pjrpjr/sovereign-tariff-fleet@2.1.1 (active, isLatest=true, published 2026-12-08T00:28:53Z via github-oidc)",
+  "mcp_registry_id": "io.github.pjrpjr/sovereign-tariff-fleet@3.0.0",
   "x402scan_resource_ids": [
     "2032197c-627e-49fc-9488-b464bc3d502e",
     "e3176be4-475f-4049-9951-98b6b25308b7"
@@ -26,6 +28,18 @@
   ],
   "bazaar_pr": "https://github.com/pjrpjr/causal-bazaar-cards/pull/25",
   "bazaar_v2_pr": "https://github.com/pjrpjr/causal-bazaar-cards/pull/30",
+  "creem_products": {
+    "drawback_recovery_pack": "https://www.creem.io/product/prod_1AySzLcSS153wW0AF8tqIN",
+    "tariff_gazette_pack": "https://www.creem.io/product/prod_4nIUIxJg4hCePixhoHuxxr",
+    "crossborder_statute_pro": "https://www.creem.io/product/prod_5pzOjA45vo2fnRVxGJnkuD",
+    "sovereign_corridor_enterprise": "https://www.creem.io/product/prod_1cDTrmoUWr9YfVzLLLhZjD",
+    "ftz_syndicate_monopsony": "https://www.creem.io/product/prod_6GldoC4Con1vRWL4yx2ofr",
+    "dutyslice_landed_cost_pack": "https://www.creem.io/product/prod_1w9WEYAaHtpp8WQ9Xr1MXS"
+  },
+  "email_rails": {
+    "primary": "resend:tariff@fastmesh.dev (DKIM/SPF/DMARC verified)",
+    "fallback": "agentmail:clearing-desk@agentmail.to"
+  },
   "bazaar_cards": [
     {
       "card_id": "z3_hts_tariff_drawback_inverter_live",
@@ -61,15 +75,19 @@
   "hunting_daemon": {
     "host": "racknerd",
     "unit": "crossborder-tariff-fleet.service",
+    "bind": "0.0.0.0:18896",
     "solver_backend": "z3_smt_optimize (z3-solver 5.5.0)",
-    "health_url": "http://127.0.0.1:18896/health",
+    "health_url": "https://tariff.fastmesh.dev/health",
+    "mcp_url": "https://tariff.fastmesh.dev/mcp",
     "status": "active"
   },
   "metamorphic_evidence": [
     "evidence/live_probe_850760.json",
     "evidence/live_probe_854143.json",
     "evidence/live_probe_870829.json",
-    "evidence/live_probe_847150.json"
+    "evidence/live_probe_847150.json",
+    "evidence/live_probe_4blades_v3.json",
+    "evidence/rails_audit.json"
   ],
   "prospect_dossiers": [
     "dossiers/VICR_tariff_drawback_dossier.md",
@@ -79,5 +97,5 @@
   ],
   "blocking_gates": ["G-38", "G-39", "G-42", "G-14"],
   "usitc_ch99_release": "2026HTSRev24",
-  "updated_at_utc": "2026-12-08T00:29:00Z"
+  "updated_at_utc": "2026-12-08T13:40:00Z"
 }

@@ -1,0 +1,831 @@
+{
+  "ok": true,
+  "schema_version": "sovereign-tariff-4blade-probe/3.0",
+  "blade1_liquidity_850760": {
+    "ok": true,
+    "hts_input": "8507.60",
+    "hts_digits": "850760",
+    "resolved_hts8": "85076000",
+    "data_source": "api.census.gov/data/timeseries/intltrade",
+    "period": "2026-09",
+    "commodity_sdesc": "LITHIUM ION BATTERIES",
+    "granularity_imports": "HS6_EXACT",
+    "granularity_exports": "HS6_EXACT",
+    "matched_import_hs_codes": [
+      "850760"
+    ],
+    "matched_export_hs_codes": [
+      "850760"
+    ],
+    "cn_imports_ytd_usd": 5035919205.0,
+    "cn_imports_month_usd": 726755003.0,
+    "cn_calculated_duties_ytd_usd": 1587259480.0,
+    "cn_calculated_duties_month_usd": 146895821.0,
+    "cn_realized_effective_duty_rate_pct": 31.5188,
+    "total_imports_ytd_usd": 12686559007.0,
+    "total_imports_month_usd": 1658941164.0,
+    "total_calculated_duties_ytd_usd": 2290937017.0,
+    "total_exports_ytd_usd": 2898361907.0,
+    "total_exports_month_usd": 482779568.0,
+    "usmca_exports_ca_ytd_usd": 544285001.0,
+    "usmca_exports_mx_ytd_usd": 1022710937.0,
+    "non_usmca_exports_ytd_usd": 1331365969.0,
+    "non_usmca_exports_month_usd": 239512571.0,
+    "bilateral_1313j2_matching_pool_ytd_usd": 1331365969.0,
+    "bilateral_1313j2_matching_pool_month_usd": 239512571.0,
+    "bilateral_1313j2_all_origin_pool_ytd_usd": 1331365969.0,
+    "usitc_general_mfn_rate_pct": 3.4,
+    "usitc_drawback_eligible_ch99_pct": 37.5,
+    "usitc_combined_99pct_drawback_rate_pct": 40.491,
+    "usitc_excluded_non_drawback_ch99": [],
+    "statutory_max_bilateral_refund_ceiling_ytd_usd": 539083394.51,
+    "census_realized_cn_duty_prorated_pool_ytd_usd": 415433794.29,
+    "client_lot_verified_refund_usd": null,
+    "top_import_origins": [
+      {
+        "cty_code": "5700",
+        "cty_name": "CHINA",
+        "imports_ytd_usd": 5035919205.0,
+        "calculated_duties_ytd_usd": 1587259480.0
+      },
+      {
+        "cty_code": "5880",
+        "cty_name": "JAPAN",
+        "imports_ytd_usd": 2109663971.0,
+        "calculated_duties_ytd_usd": 258537651.0
+      },
+      {
+        "cty_code": "5800",
+        "cty_name": "KOREA, SOUTH",
+        "imports_ytd_usd": 1601010750.0,
+        "calculated_duties_ytd_usd": 97289016.0
+      },
+      {
+        "cty_code": "5570",
+        "cty_name": "MALAYSIA",
+        "imports_ytd_usd": 901240641.0,
+        "calculated_duties_ytd_usd": 120269264.0
+      },
+      {
+        "cty_code": "1220",
+        "cty_name": "CANADA",
+        "imports_ytd_usd": 601301536.0,
+        "calculated_duties_ytd_usd": 1692499.0
+      },
+      {
+        "cty_code": "5520",
+        "cty_name": "VIETNAM",
+        "imports_ytd_usd": 463095064.0,
+        "calculated_duties_ytd_usd": 70020100.0
+      },
+      {
+        "cty_code": "5490",
+        "cty_name": "THAILAND",
+        "imports_ytd_usd": 435928630.0,
+        "calculated_duties_ytd_usd": 17282259.0
+      },
+      {
+        "cty_code": "5830",
+        "cty_name": "TAIWAN",
+        "imports_ytd_usd": 431773144.0,
+        "calculated_duties_ytd_usd": 58423588.0
+      }
+    ],
+    "top_non_usmca_export_destinations": [
+      {
+        "cty_code": "5700",
+        "cty_name": "CHINA",
+        "exports_ytd_usd": 239295527.0
+      },
+      {
+        "cty_code": "4210",
+        "cty_name": "NETHERLANDS",
+        "exports_ytd_usd": 186398375.0
+      },
+      {
+        "cty_code": "4120",
+        "cty_name": "UNITED KINGDOM",
+        "exports_ytd_usd": 125121003.0
+      },
+      {
+        "cty_code": "6021",
+        "cty_name": "AUSTRALIA",
+        "exports_ytd_usd": 121787688.0
+      },
+      {
+        "cty_code": "5800",
+        "cty_name": "KOREA, SOUTH",
+        "exports_ytd_usd": 63673753.0
+      },
+      {
+        "cty_code": "5880",
+        "cty_name": "JAPAN",
+        "exports_ytd_usd": 58865529.0
+      },
+      {
+        "cty_code": "5170",
+        "cty_name": "SAUDI ARABIA",
+        "exports_ytd_usd": 57199643.0
+      },
+      {
+        "cty_code": "4280",
+        "cty_name": "GERMANY",
+        "exports_ytd_usd": 56637864.0
+      }
+    ],
+    "statutory_notes": [
+      "19 U.S.C. § 1313(j)(2): Bilateral matching pool = min(CN_imports_usd, non_USMCA_exports_usd).",
+      "19 U.S.C. § 1313(j)(4)(A): Exports to Canada (CTY 1220) & Mexico (CTY 2010) excluded from substitution pool.",
+      "Macro statutory ceiling is derived strictly from live Census trade volume x live USITC drawback-eligible rates; actual claimable refund requires client CBP Form 7501 & export BOL lots."
+    ],
+    "raw_http_sha256": "f6754351d8dc2048f2249cd8ba7bcacd6abed2e9b3b6fcc3f90051482518b5d9",
+    "fetched_at_utc": "2026-12-08T13:36:03Z",
+    "source_urls": [
+      "https://api.census.gov/data/timeseries/intltrade/imports/hs?get=I_COMMODITY%2CI_COMMODITY_SDESC%2CCOMM_LVL%2CGEN_VAL_MO%2CGEN_VAL_YR%2CCAL_DUT_MO%2CCAL_DUT_YR%2CCTY_CODE%2CCTY_NAME&I_COMMODITY=850760&time=2026-09&key=[REDACTED]&COMM_LVL=HS6",
+      "https://api.census.gov/data/timeseries/intltrade/exports/hs?get=E_COMMODITY%2CE_COMMODITY_SDESC%2CCOMM_LVL%2CALL_VAL_MO%2CALL_VAL_YR%2CCTY_CODE%2CCTY_NAME&E_COMMODITY=850760&time=2026-09&key=[REDACTED]&COMM_LVL=HS6"
+    ]
+  },
+  "blade1_liquidity_854143": {
+    "ok": true,
+    "hts_input": "8541.43",
+    "hts_digits": "854143",
+    "resolved_hts8": "85414300",
+    "data_source": "api.census.gov/data/timeseries/intltrade",
+    "period": "2026-09",
+    "commodity_sdesc": "PHOTOVOLTAIC CELLS IN MODULES OR PANELS",
+    "granularity_imports": "HS6_EXACT",
+    "granularity_exports": "HS6_EXACT",
+    "matched_import_hs_codes": [
+      "854143"
+    ],
+    "matched_export_hs_codes": [
+      "854143"
+    ],
+    "cn_imports_ytd_usd": 11643963.0,
+    "cn_imports_month_usd": 9089883.0,
+    "cn_calculated_duties_ytd_usd": 7087886.0,
+    "cn_calculated_duties_month_usd": 5649487.0,
+    "cn_realized_effective_duty_rate_pct": 60.8718,
+    "total_imports_ytd_usd": 3119077365.0,
+    "total_imports_month_usd": 301853749.0,
+    "total_calculated_duties_ytd_usd": 299997295.0,
+    "total_exports_ytd_usd": 68776391.0,
+    "total_exports_month_usd": 15445452.0,
+    "usmca_exports_ca_ytd_usd": 1715664.0,
+    "usmca_exports_mx_ytd_usd": 1571015.0,
+    "non_usmca_exports_ytd_usd": 65489712.0,
+    "non_usmca_exports_month_usd": 15054497.0,
+    "bilateral_1313j2_matching_pool_ytd_usd": 11643963.0,
+    "bilateral_1313j2_matching_pool_month_usd": 9089883.0,
+    "bilateral_1313j2_all_origin_pool_ytd_usd": 65489712.0,
+    "usitc_general_mfn_rate_pct": 0.0,
+    "usitc_drawback_eligible_ch99_pct": 50.0,
+    "usitc_combined_99pct_drawback_rate_pct": 49.5,
+    "usitc_excluded_non_drawback_ch99": [
+      "9903.45.40:SECTION_232_NATIONAL_SECURITY",
+      "9903.45.41:SECTION_232_NATIONAL_SECURITY",
+      "9903.45.42:SECTION_232_NATIONAL_SECURITY",
+      "9903.45.46:SECTION_232_NATIONAL_SECURITY",
+      "9903.45.50:SECTION_232_NATIONAL_SECURITY"
+    ],
+    "statutory_max_bilateral_refund_ceiling_ytd_usd": 5763761.68,
+    "census_realized_cn_duty_prorated_pool_ytd_usd": 7017007.14,
+    "client_lot_verified_refund_usd": null,
+    "top_import_origins": [
+      {
+        "cty_code": "5650",
+        "cty_name": "PHILIPPINES",
+        "imports_ytd_usd": 818341299.0,
+        "calculated_duties_ytd_usd": 76422510.0
+      },
+      {
+        "cty_code": "7790",
+        "cty_name": "KENYA",
+        "imports_ytd_usd": 459699412.0,
+        "calculated_duties_ytd_usd": 19883553.0
+      },
+      {
+        "cty_code": "7749",
+        "cty_name": "ETHIOPIA",
+        "imports_ytd_usd": 417855929.0,
+        "calculated_duties_ytd_usd": 33271138.0
+      },
+      {
+        "cty_code": "5600",
+        "cty_name": "INDONESIA",
+        "imports_ytd_usd": 327438559.0,
+        "calculated_duties_ytd_usd": 53125230.0
+      },
+      {
+        "cty_code": "7530",
+        "cty_name": "NIGERIA",
+        "imports_ytd_usd": 200492450.0,
+        "calculated_duties_ytd_usd": 20993575.0
+      },
+      {
+        "cty_code": "7770",
+        "cty_name": "DJIBOUTI",
+        "imports_ytd_usd": 152645100.0,
+        "calculated_duties_ytd_usd": 6910878.0
+      },
+      {
+        "cty_code": "5570",
+        "cty_name": "MALAYSIA",
+        "imports_ytd_usd": 138668062.0,
+        "calculated_duties_ytd_usd": 16361516.0
+      },
+      {
+        "cty_code": "5520",
+        "cty_name": "VIETNAM",
+        "imports_ytd_usd": 126916173.0,
+        "calculated_duties_ytd_usd": 15668138.0
+      }
+    ],
+    "top_non_usmca_export_destinations": [
+      {
+        "cty_code": "2390",
+        "cty_name": "CUBA",
+        "exports_ytd_usd": 25190725.0
+      },
+      {
+        "cty_code": "4279",
+        "cty_name": "FRANCE",
+        "exports_ytd_usd": 14667098.0
+      },
+      {
+        "cty_code": "2440",
+        "cty_name": "CAYMAN ISLANDS",
+        "exports_ytd_usd": 4128584.0
+      },
+      {
+        "cty_code": "5520",
+        "cty_name": "VIETNAM",
+        "exports_ytd_usd": 3990922.0
+      },
+      {
+        "cty_code": "4550",
+        "cty_name": "POLAND",
+        "exports_ytd_usd": 3693622.0
+      },
+      {
+        "cty_code": "4120",
+        "cty_name": "UNITED KINGDOM",
+        "exports_ytd_usd": 3108014.0
+      },
+      {
+        "cty_code": "5330",
+        "cty_name": "INDIA",
+        "exports_ytd_usd": 1686869.0
+      },
+      {
+        "cty_code": "4700",
+        "cty_name": "SPAIN",
+        "exports_ytd_usd": 1067200.0
+      }
+    ],
+    "statutory_notes": [
+      "19 U.S.C. § 1313(j)(2): Bilateral matching pool = min(CN_imports_usd, non_USMCA_exports_usd).",
+      "19 U.S.C. § 1313(j)(4)(A): Exports to Canada (CTY 1220) & Mexico (CTY 2010) excluded from substitution pool.",
+      "Macro statutory ceiling is derived strictly from live Census trade volume x live USITC drawback-eligible rates; actual claimable refund requires client CBP Form 7501 & export BOL lots."
+    ],
+    "raw_http_sha256": "dde7a185df2528319a5adcca54256df06ba598d27020fbb3e2066b79321688d9",
+    "fetched_at_utc": "2026-12-08T13:36:16Z",
+    "source_urls": [
+      "https://api.census.gov/data/timeseries/intltrade/imports/hs?get=I_COMMODITY%2CI_COMMODITY_SDESC%2CCOMM_LVL%2CGEN_VAL_MO%2CGEN_VAL_YR%2CCAL_DUT_MO%2CCAL_DUT_YR%2CCTY_CODE%2CCTY_NAME&I_COMMODITY=854143&time=2026-09&key=[REDACTED]&COMM_LVL=HS6",
+      "https://api.census.gov/data/timeseries/intltrade/exports/hs?get=E_COMMODITY%2CE_COMMODITY_SDESC%2CCOMM_LVL%2CALL_VAL_MO%2CALL_VAL_YR%2CCTY_CODE%2CCTY_NAME&E_COMMODITY=854143&time=2026-09&key=[REDACTED]&COMM_LVL=HS6"
+    ]
+  },
+  "blade1_sec_leaderboard_count": 30,
+  "blade2_rfi_packets_count": 2,
+  "blade2_distinct_primes": 20,
+  "blade3_cross_cit_summary": {
+    "query": "8507.60",
+    "resolved_hts8": "85076000",
+    "resolved_hts_formatted": "8507.60.00",
+    "hts_description": "Lithium-ion batteries",
+    "live_general_mfn_rate_pct": 3.4,
+    "live_disputed_ch99_rate_pct": 37.5,
+    "ch99_challenge_hooks_count": 12,
+    "ch99_challenge_hooks": [
+      {
+        "ch99_heading": "9903.91.06",
+        "program_class": "SECTION_301_CHINA",
+        "incremental_rate_pct": 25.0,
+        "country_scope": "CN_ONLY",
+        "scoped_countries": [
+          "CN"
+        ],
+        "statutory_challenge_basis": "19 U.S.C. § 2411 / § 2417 USTR Modification & APA Reasoned-Explanation Review",
+        "cit_forum": "28 U.S.C. § 1581(i)",
+        "note_ref": "U.S. Note 31(g)"
+      },
+      {
+        "ch99_heading": "9903.05.31",
+        "program_class": "SECTION_301_NOTE52_COUNTRY",
+        "incremental_rate_pct": 12.5,
+        "country_scope": "COUNTRY_SPECIFIC",
+        "scoped_countries": [
+          "CN"
+        ],
+        "statutory_challenge_basis": "19 U.S.C. § 2411 / § 2417 USTR Modification & APA Reasoned-Explanation Review",
+        "cit_forum": "28 U.S.C. § 1581(i)",
+        "note_ref": "U.S. Note 52"
+      },
+      {
+        "ch99_heading": "9903.05.49",
+        "program_class": "SECTION_301_NOTE52_COUNTRY",
+        "incremental_rate_pct": 12.5,
+        "country_scope": "COUNTRY_SPECIFIC",
+        "scoped_countries": [
+          "JP"
+        ],
+        "statutory_challenge_basis": "19 U.S.C. § 2411 / § 2417 USTR Modification & APA Reasoned-Explanation Review",
+        "cit_forum": "28 U.S.C. § 1581(i)",
+        "note_ref": "U.S. Note 52"
+      },
+      {
+        "ch99_heading": "9903.05.68",
+        "program_class": "SECTION_301_NOTE52_COUNTRY",
+        "incremental_rate_pct": 12.5,
+        "country_scope": "COUNTRY_SPECIFIC",
+        "scoped_countries": [
+          "SG"
+        ],
+        "statutory_challenge_basis": "19 U.S.C. § 2411 / § 2417 USTR Modification & APA Reasoned-Explanation Review",
+        "cit_forum": "28 U.S.C. § 1581(i)",
+        "note_ref": "U.S. Note 52"
+      },
+      {
+        "ch99_heading": "9903.05.71",
+        "program_class": "SECTION_301_NOTE52_COUNTRY",
+        "incremental_rate_pct": 12.5,
+        "country_scope": "COUNTRY_SPECIFIC",
+        "scoped_countries": [
+          "KR"
+        ],
+        "statutory_challenge_basis": "19 U.S.C. § 2411 / § 2417 USTR Modification & APA Reasoned-Explanation Review",
+        "cit_forum": "28 U.S.C. § 1581(i)",
+        "note_ref": "U.S. Note 52"
+      },
+      {
+        "ch99_heading": "9903.05.84",
+        "program_class": "SECTION_301_NOTE52_COUNTRY",
+        "incremental_rate_pct": 12.5,
+        "country_scope": "COUNTRY_SPECIFIC",
+        "scoped_countries": [
+          "VN"
+        ],
+        "statutory_challenge_basis": "19 U.S.C. § 2411 / § 2417 USTR Modification & APA Reasoned-Explanation Review",
+        "cit_forum": "28 U.S.C. § 1581(i)",
+        "note_ref": "U.S. Note 52"
+      },
+      {
+        "ch99_heading": "9903.05.29",
+        "program_class": "SECTION_301_NOTE52_COUNTRY",
+        "incremental_rate_pct": 10.0,
+        "country_scope": "COUNTRY_SPECIFIC",
+        "scoped_countries": [
+          "CA"
+        ],
+        "statutory_challenge_basis": "19 U.S.C. § 2411 / § 2417 USTR Modification & APA Reasoned-Explanation Review",
+        "cit_forum": "28 U.S.C. § 1581(i)",
+        "note_ref": "U.S. Note 52"
+      },
+      {
+        "ch99_heading": "9903.05.39",
+        "program_class": "SECTION_301_NOTE52_COUNTRY",
+        "incremental_rate_pct": 10.0,
+        "country_scope": "COUNTRY_SPECIFIC",
+        "scoped_countries": [
+          "AT",
+          "BE",
+          "BG",
+          "CY",
+          "CZ",
+          "DE",
+          "DK",
+          "EE",
+          "ES",
+          "FI",
+          "FR",
+          "GR",
+          "HR",
+          "HU",
+          "IE",
+          "IT",
+          "LT",
+          "LU",
+          "LV",
+          "MT",
+          "NL",
+          "PL",
+          "PT",
+          "RO",
+          "SE",
+          "SI",
+          "SK"
+        ],
+        "statutory_challenge_basis": "19 U.S.C. § 2411 / § 2417 USTR Modification & APA Reasoned-Explanation Review",
+        "cit_forum": "28 U.S.C. § 1581(i)",
+        "note_ref": "U.S. Note 52"
+      },
+      {
+        "ch99_heading": "9903.05.55",
+        "program_class": "SECTION_301_NOTE52_COUNTRY",
+        "incremental_rate_pct": 10.0,
+        "country_scope": "COUNTRY_SPECIFIC",
+        "scoped_countries": [
+          "MX"
+        ],
+        "statutory_challenge_basis": "19 U.S.C. § 2411 / § 2417 USTR Modification & APA Reasoned-Explanation Review",
+        "cit_forum": "28 U.S.C. § 1581(i)",
+        "note_ref": "U.S. Note 52"
+      },
+      {
+        "ch99_heading": "9903.05.76",
+        "program_class": "SECTION_301_NOTE52_COUNTRY",
+        "incremental_rate_pct": 10.0,
+        "country_scope": "COUNTRY_SPECIFIC",
+        "scoped_countries": [
+          "TW"
+        ],
+        "statutory_challenge_basis": "19 U.S.C. § 2411 / § 2417 USTR Modification & APA Reasoned-Explanation Review",
+        "cit_forum": "28 U.S.C. § 1581(i)",
+        "note_ref": "U.S. Note 52"
+      },
+      {
+        "ch99_heading": "9903.05.81",
+        "program_class": "SECTION_301_NOTE52_COUNTRY",
+        "incremental_rate_pct": 10.0,
+        "country_scope": "COUNTRY_SPECIFIC",
+        "scoped_countries": [
+          "GB"
+        ],
+        "statutory_challenge_basis": "19 U.S.C. § 2411 / § 2417 USTR Modification & APA Reasoned-Explanation Review",
+        "cit_forum": "28 U.S.C. § 1581(i)",
+        "note_ref": "U.S. Note 52"
+      },
+      {
+        "ch99_heading": "9903.94.05",
+        "program_class": "SECTION_232_NATIONAL_SECURITY",
+        "incremental_rate_pct": 25.0,
+        "country_scope": "GLOBAL",
+        "scoped_countries": [],
+        "statutory_challenge_basis": "19 U.S.C. § 1862 Procedural Timelines & Derivative-Article Scope Challenge",
+        "cit_forum": "28 U.S.C. § 1581(i)",
+        "note_ref": "U.S. Note 33(g)"
+      }
+    ],
+    "cbp_cross_total_searchable_rulings": 222553,
+    "cbp_cross_most_recent_ruling_date": "2026-11-25T00:00:00",
+    "cbp_cross_search_api_status": "recaptcha_enterprise_gated_by_cbp_no_bypass",
+    "cbp_bulletin_1625c_notices_count": 4,
+    "cbp_bulletin_open_60d_windows": 4,
+    "cit_total_slip_opinions": 306,
+    "cit_1581i_count": 40,
+    "cit_1581a_count": 26,
+    "cit_1581c_count": 227,
+    "govinfo_cit_rss_count": 99,
+    "fedreg_catalyst_count": 8,
+    "sec_edgar_exposed_filers_count": 6,
+    "claim_economics": {
+      "ok": true,
+      "mode": "statutory_rate_frontier_requires_importer_entry_value",
+      "solver_backend": "z3_smt_optimize",
+      "claim_has_positive_disputed_duty": true,
+      "disputed_ch99_rate_pct": 37.5,
+      "statutory_interest_annual_bps": 700,
+      "expected_litigation_months": 18,
+      "buyout_discount_bps": 3500,
+      "contingency_fee_bps": 2500,
+      "gross_recovery_with_interest_bps_of_value": 4143.75,
+      "discounted_buyout_ceiling_bps_of_value": 2437.5,
+      "contingency_fee_bps_of_value": 1035.94,
+      "client_net_contingency_bps_of_value": 3107.81,
+      "principal_disputed_duty_usd": null,
+      "accrued_statutory_interest_usd": null,
+      "gross_recovery_with_interest_usd": null,
+      "max_discounted_buyout_offer_usd": null,
+      "contingency_fee_usd": null,
+      "client_net_contingency_usd": null,
+      "missing_inputs_for_usd_calculation": [
+        "affected_import_value_usd",
+        "cbp_entry_liquidation_dates"
+      ],
+      "citations": [
+        "Loper Bright Enterprises v. Raimondo, 603 U.S. 369 (2024)",
+        "28 U.S.C. § 1581(a) & § 1581(i) (CIT Jurisdiction)",
+        "19 U.S.C. § 1505(c) & 28 U.S.C. § 2644 (Statutory Refund Interest)",
+        "19 U.S.C. § 1625(c) (60-Day Effective Window for CBP Ruling Revocations)"
+      ],
+      "proof_sha256": "f1922a8d2ebe8978358ae33a60cf5a05746a47000cc4db1d40de374724735f2e"
+    },
+    "top_cit_1581i_preview": [
+      {
+        "case_caption": "Comm. Overseeing Action for Lumber Int'l Trade Investigations or Negots. v. United States",
+        "court_docket_no": "Consol. 19-00122",
+        "decision_date": "2026-12-04",
+        "judge": "Barnett",
+        "jurisdiction_code": "1581(i)",
+        "jurisdiction_raw": "1581(i)",
+        "loper_bright_de_novo_exposure": true,
+        "pdf_url": "https://www.cit.uscourts.gov/sites/cit/files/26-146.pdf",
+        "priority_rank": 0,
+        "slip_number": "26-146",
+        "source": "www.cit.uscourts.gov",
+        "statutory_citation": "28 U.S.C. § 1581(i) (Residual Jurisdiction — Sec. 301 / IEEPA / Sec. 232 / APA Overreach)",
+        "statutory_jurisdiction_class": "RESIDUAL_TRADE_CHALLENGE_301_IEEPA_232",
+        "year": 2026
+      },
+      {
+        "case_caption": "Selby v. United States",
+        "court_docket_no": "26-05462",
+        "decision_date": "2026-11-25",
+        "judge": "Choe-Groves",
+        "jurisdiction_code": "1581(i)",
+        "jurisdiction_raw": "1581(i)",
+        "loper_bright_de_novo_exposure": true,
+        "pdf_url": "https://www.cit.uscourts.gov/sites/cit/files/26-142.pdf",
+        "priority_rank": 0,
+        "slip_number": "26-142",
+        "source": "www.cit.uscourts.gov",
+        "statutory_citation": "28 U.S.C. § 1581(i) (Residual Jurisdiction — Sec. 301 / IEEPA / Sec. 232 / APA Overreach)",
+        "statutory_jurisdiction_class": "RESIDUAL_TRADE_CHALLENGE_301_IEEPA_232",
+        "year": 2026
+      },
+      {
+        "case_caption": "In re Raj K. Patel",
+        "court_docket_no": "26-04703",
+        "decision_date": "2026-10-27",
+        "judge": "Restani",
+        "jurisdiction_code": "1581(i)",
+        "jurisdiction_raw": "1581(i)",
+        "loper_bright_de_novo_exposure": true,
+        "pdf_url": "https://www.cit.uscourts.gov/sites/cit/files/26-132.pdf",
+        "priority_rank": 0,
+        "slip_number": "26-132",
+        "source": "www.cit.uscourts.gov",
+        "statutory_citation": "28 U.S.C. § 1581(i) (Residual Jurisdiction — Sec. 301 / IEEPA / Sec. 232 / APA Overreach)",
+        "statutory_jurisdiction_class": "RESIDUAL_TRADE_CHALLENGE_301_IEEPA_232",
+        "year": 2026
+      },
+      {
+        "case_caption": "Freestyle World, Inc. v. United States",
+        "court_docket_no": "26-01088",
+        "decision_date": "2026-10-08",
+        "judge": "Eaton",
+        "jurisdiction_code": "1581(i)",
+        "jurisdiction_raw": "1581(i)",
+        "loper_bright_de_novo_exposure": true,
+        "pdf_url": "https://www.cit.uscourts.gov/sites/cit/files/26-123.pdf",
+        "priority_rank": 0,
+        "slip_number": "26-123",
+        "source": "www.cit.uscourts.gov",
+        "statutory_citation": "28 U.S.C. § 1581(i) (Residual Jurisdiction — Sec. 301 / IEEPA / Sec. 232 / APA Overreach)",
+        "statutory_jurisdiction_class": "RESIDUAL_TRADE_CHALLENGE_301_IEEPA_232",
+        "year": 2026
+      },
+      {
+        "case_caption": "Forrest Xu v. United States",
+        "court_docket_no": "26-03403",
+        "decision_date": "2026-09-16",
+        "judge": "Wang",
+        "jurisdiction_code": "1581(i)",
+        "jurisdiction_raw": "1581(i)",
+        "loper_bright_de_novo_exposure": true,
+        "pdf_url": "https://www.cit.uscourts.gov/sites/cit/files/26-115.pdf",
+        "priority_rank": 0,
+        "slip_number": "26-115",
+        "source": "www.cit.uscourts.gov",
+        "statutory_citation": "28 U.S.C. § 1581(i) (Residual Jurisdiction — Sec. 301 / IEEPA / Sec. 232 / APA Overreach)",
+        "statutory_jurisdiction_class": "RESIDUAL_TRADE_CHALLENGE_301_IEEPA_232",
+        "year": 2026
+      }
+    ],
+    "top_cbp_1625c_preview": [
+      {
+        "action_stage": "FINAL_1625C_REVOCATION_MODIFICATION",
+        "bulletin_issue": "Customs Bulletin Weekly Vol 60, November 25, 2026, No. 38",
+        "comment_deadline_30d_iso": null,
+        "days_until_60d_effective": 47,
+        "effective_date_60d_iso": "2027-01-24",
+        "excerpt": " for the Imposition and Mitigation of Penalties for Violations of 19U.S.C. 1592 * * * * * (K) Subject to CBPs discretion, if a customs broker commits a violation of 19 U.S.C. 1592, the customs broker may be subject to a penalty under 19 U.S.C. 1592 or may be subject to any other enforce-ment action available under the law, including, but not limited to, theremedies provided under 19 U.S.C. 1641. * * * * * SUSAN S. THOMAS, Executive Assistant Commissioner, Office of Trade, U.S. Customs and Border Protection. 71 CUS",
+        "hts_codes": [],
+        "legal_topics": [
+          "COUNTRY_OF_ORIGIN_SUBSTANTIAL_TRANSFORMATION"
+        ],
+        "notice_id": "CBP-1625C-c4a060012d4de881",
+        "pdf_sha256": "70239ad8c7c37a6f00f20e1393c1f4a8e91f3ae04e8731ac0ffa5b91a0117dff",
+        "pdf_url": "https://www.cbp.gov/sites/default/files/2026-11/26_1125_bulletin_vol_60_no_38.pdf",
+        "publication_date": "2026-11-25",
+        "ruling_numbers": [],
+        "source": "www.cbp.gov/customs-bulletin",
+        "statutory_60d_window_open": true,
+        "statutory_authority": "19 U.S.C. § 1625(c)",
+        "matches_query": false
+      },
+      {
+        "action_stage": "FINAL_1625C_REVOCATION_MODIFICATION",
+        "bulletin_issue": "Customs Bulletin Weekly Vol 60, November 25, 2026, No. 38",
+        "comment_deadline_30d_iso": null,
+        "days_until_60d_effective": 47,
+        "effective_date_60d_iso": "2027-01-24",
+        "excerpt": "es and rights under the customs andrelated laws. In addition, both the public and CBP share responsibil-ity in carrying out import requirements. For example, under section484 of the Tariff Act of 1930, as amended (19 U.S.C. § 1484), theimporter of record is responsible for using reasonable care to enter,classify and value imported merchandise, and to provide any other CUSTOMS BULLETIN AND DECISIONS, VOL. 60, NO. 38, NOVEMBER 25, 2026 72 information necessary to enable CBP to properly assess duties, collectaccurate ",
+        "hts_codes": [],
+        "legal_topics": [
+          "COUNTRY_OF_ORIGIN_SUBSTANTIAL_TRANSFORMATION"
+        ],
+        "notice_id": "CBP-1625C-d286e140ed91bc69",
+        "pdf_sha256": "70239ad8c7c37a6f00f20e1393c1f4a8e91f3ae04e8731ac0ffa5b91a0117dff",
+        "pdf_url": "https://www.cbp.gov/sites/default/files/2026-11/26_1125_bulletin_vol_60_no_38.pdf",
+        "publication_date": "2026-11-25",
+        "ruling_numbers": [
+          "HQ H354597",
+          "NY N352477"
+        ],
+        "source": "www.cbp.gov/customs-bulletin",
+        "statutory_60d_window_open": true,
+        "statutory_authority": "19 U.S.C. § 1625(c)",
+        "matches_query": false
+      },
+      {
+        "action_stage": "SECTION_1625C_RULING_NOTICE",
+        "bulletin_issue": "Customs Bulletin Weekly Vol 60, November 25, 2026, No. 38",
+        "comment_deadline_30d_iso": null,
+        "days_until_60d_effective": 47,
+        "effective_date_60d_iso": "2027-01-24",
+        "excerpt": "hai orChinese copper and aluminum, mounting the Chinese-origin compressor tothe chassis, and nal assembly of the outdoor split air conditioning units.Similar to HQ H321787, since the condenser and many other componentswhich constitute the outdoor split air conditioning units were sourced fromThailand, where the nal assembly occurred, the country of origin of theoutdoor split air conditioning units is Thailand. HOLDING: The country of origin of the outdoor split air conditioning units is Thailand. EFFECT ON OTHER RU",
+        "hts_codes": [],
+        "legal_topics": [
+          "COUNTRY_OF_ORIGIN_SUBSTANTIAL_TRANSFORMATION"
+        ],
+        "notice_id": "CBP-1625C-85cf99cb402e9ead",
+        "pdf_sha256": "70239ad8c7c37a6f00f20e1393c1f4a8e91f3ae04e8731ac0ffa5b91a0117dff",
+        "pdf_url": "https://www.cbp.gov/sites/default/files/2026-11/26_1125_bulletin_vol_60_no_38.pdf",
+        "publication_date": "2026-11-25",
+        "ruling_numbers": [
+          "HQ H321787",
+          "NY N352477"
+        ],
+        "source": "www.cbp.gov/customs-bulletin",
+        "statutory_60d_window_open": true,
+        "statutory_authority": "19 U.S.C. § 1625(c)",
+        "matches_query": false
+      },
+      {
+        "action_stage": "SECTION_1625C_RULING_NOTICE",
+        "bulletin_issue": "Customs Bulletin Weekly Vol 60, November 25, 2026, No. 38",
+        "comment_deadline_30d_iso": null,
+        "days_until_60d_effective": 47,
+        "effective_date_60d_iso": "2027-01-24",
+        "excerpt": "idence, and are in accordance with law. Comments in Support of Remand Results, ECF No. 53 at 2 (Nov. 5, 2026). Having received no objections to the courts remand order and theRemand Results, it is hereby ORDERED, ADJUDGED, and DECREED that the Remand Results are SUSTAINED. Dated: November 10, 2026 New York, New York /s/ Joseph A. Laroski, Jr. JOSEPH A. LAROSKI, JR., JUDGE Index Customs Bulletin and Decisions Vol. 60, No. 38, November 25, 2026 U.S. Customs and Border Protection CBP Decisions CBP No. Page Heightened",
+        "hts_codes": [],
+        "legal_topics": [
+          "COUNTRY_OF_ORIGIN_SUBSTANTIAL_TRANSFORMATION"
+        ],
+        "notice_id": "CBP-1625C-b2f9bf9a734c606c",
+        "pdf_sha256": "70239ad8c7c37a6f00f20e1393c1f4a8e91f3ae04e8731ac0ffa5b91a0117dff",
+        "pdf_url": "https://www.cbp.gov/sites/default/files/2026-11/26_1125_bulletin_vol_60_no_38.pdf",
+        "publication_date": "2026-11-25",
+        "ruling_numbers": [],
+        "source": "www.cbp.gov/customs-bulletin",
+        "statutory_60d_window_open": true,
+        "statutory_authority": "19 U.S.C. § 1625(c)",
+        "matches_query": false
+      }
+    ],
+    "top_fedreg_preview": [
+      {
+        "document_number": "2026-14542",
+        "publication_date": "2026-07-20",
+        "document_type": "Notice",
+        "title": "Notice of Action: Brazil's Acts, Policies, and Practices Related to Digital Trade and Electronic Payment Services; Unfair, Preferential Tariffs; Anti-Corruption Enforcement; Intellectual Property Protection; Ethanol Market Access; and Illegal Deforestation",
+        "action": "Brazil's Acts, Policies, and Practices Related to Digital Trade and Electronic Payment Services; Unfair, Preferential Tariffs; Anti-Corruption Enforcement; Intellectual Property Protection; Ethanol Market Access; and Illegal Deforestation",
+        "agencies": [
+          "trade-representative-office-of-united-states"
+        ],
+        "cfr_references": [],
+        "docket_ids": [],
+        "page_length": 100,
+        "effective_on": null,
+        "comments_close_on": null,
+        "days_until_comments_close": null,
+        "days_until_effective": null,
+        "procedural_priority_tier": "STATUTORY_AGENCY_TRADE_NOTICE",
+        "statutory_authorities": [
+          "19_USC_2411_USTR_SECTION_301"
+        ],
+        "statutory_citations": [
+          "19 U.S.C. § 2411 (USTR Section 301 Action)"
+        ],
+        "html_url": "https://www.federalregister.gov/documents/2026/07/20/2026-14542/notice-of-action-brazils-acts-policies-and-practices-related-to-digital-trade-and-electronic-payment"
+      },
+      {
+        "document_number": "2026-11158",
+        "publication_date": "2026-06-04",
+        "document_type": "Notice",
+        "title": "Notice of Determination and Request for Comments Concerning Action Pursuant to Section 301: Brazil's Acts, Policies, and Practices Related to Digital Trade and Electronic Payment Services; Unfair, Preferential Tariffs; Anti-Corruption Enforcement; Intellectual Property Protection; Ethanol Market Access; and Illegal Deforestation",
+        "action": "Notice of determination and request for comments.",
+        "agencies": [
+          "trade-representative-office-of-united-states"
+        ],
+        "cfr_references": [],
+        "docket_ids": [],
+        "page_length": 39,
+        "effective_on": null,
+        "comments_close_on": null,
+        "days_until_comments_close": null,
+        "days_until_effective": null,
+        "procedural_priority_tier": "STATUTORY_AGENCY_TRADE_NOTICE",
+        "statutory_authorities": [
+          "19_USC_2411_USTR_SECTION_301"
+        ],
+        "statutory_citations": [
+          "19 U.S.C. § 2411 (USTR Section 301 Action)"
+        ],
+        "html_url": "https://www.federalregister.gov/documents/2026/06/04/2026-11158/notice-of-determination-and-request-for-comments-concerning-action-pursuant-to-section-301-brazils"
+      },
+      {
+        "document_number": "2025-13498",
+        "publication_date": "2025-07-18",
+        "document_type": "Notice",
+        "title": "Initiation of Section 301 Investigation: Brazil's Acts, Policies, and Practices Related to Digital Trade and Electronic Payment Services; Unfair, Preferential Tariffs; Anti-Corruption Enforcement; Intellectual Property Protection; Ethanol Market Access; and Illegal Deforestation; Hearing; and Request for Public Comments",
+        "action": "Notice of initiation of investigation and a hearing, and a request for comments.",
+        "agencies": [
+          "trade-representative-office-of-united-states"
+        ],
+        "cfr_references": [],
+        "docket_ids": [
+          "Docket No. USTR-2025-0043"
+        ],
+        "page_length": 4,
+        "effective_on": null,
+        "comments_close_on": null,
+        "days_until_comments_close": null,
+        "days_until_effective": null,
+        "procedural_priority_tier": "STATUTORY_AGENCY_TRADE_NOTICE",
+        "statutory_authorities": [
+          "19_USC_2411_USTR_SECTION_301"
+        ],
+        "statutory_citations": [
+          "19 U.S.C. § 2411 (USTR Section 301 Action)"
+        ],
+        "html_url": "https://www.federalregister.gov/documents/2025/07/18/2025-13498/initiation-of-section-301-investigation-brazils-acts-policies-and-practices-related-to-digital-trade"
+      },
+      {
+        "document_number": "2026-24231",
+        "publication_date": "2026-11-30",
+        "document_type": "Notice",
+        "title": "Request for Comments Concerning Proposed Modification of Section 301 Action on Brazil's Acts, Policies, and Practices Related to Digital Trade and Electronic Payment Services; Unfair, Preferential Tariffs; Anti-Corruption Enforcement; Intellectual Property Protection; Ethanol Market Access; and Illegal Deforestation",
+        "action": "Request for comments and notice of public hearing.",
+        "agencies": [
+          "trade-representative-office-of-united-states"
+        ],
+        "cfr_references": [],
+        "docket_ids": [],
+        "page_length": 4,
+        "effective_on": null,
+        "comments_close_on": null,
+        "days_until_comments_close": null,
+        "days_until_effective": null,
+        "procedural_priority_tier": "STATUTORY_AGENCY_TRADE_NOTICE",
+        "statutory_authorities": [
+          "19_USC_2411_USTR_SECTION_301"
+        ],
+        "statutory_citations": [
+          "19 U.S.C. § 2411 (USTR Section 301 Action)"
+        ],
+        "html_url": "https://www.federalregister.gov/documents/2026/11/30/2026-24231/request-for-comments-concerning-proposed-modification-of-section-301-action-on-brazils-acts-policies"
+      },
+      {
+        "document_number": "2025-23912",
+        "publication_date": "2025-12-29",
+        "document_type": "Notice",
+        "title": "Notice of Action: China's Acts, Policies, and Practices Related to Targeting of the Semiconductor Industry for Dominance",
+        "action": "China's Acts, Policies, and Practices Related to Targeting of the Semiconductor Industry for Dominance",
+        "agencies": [
+          "trade-representative-office-of-united-states"
+        ],
+        "cfr_references": [],
+        "docket_ids": [],
+        "page_length": 3,
+        "effective_on": null,
+        "comments_close_on": null,
+        "days_until_comments_close": null,
+        "days_until_effective": null,
+        "procedural_priority_tier": "STATUTORY_AGENCY_TRADE_NOTICE",
+        "statutory_authorities": [
+          "19_USC_2411_USTR_SECTION_301"
+        ],
+        "statutory_citations": [
+          "19 U.S.C. § 2411 (USTR Section 301 Action)"
+        ],
+        "html_url": "https://www.federalregister.gov/documents/2025/12/29/2025-23912/notice-of-action-chinas-acts-policies-and-practices-related-to-targeting-of-the-semiconductor"
+      }
+    ],
+    "hard_gate_required_for_cit_filing": "G-42",
+    "non_upl_boundary": "Analytical statutory & economic dossier only; filing 28 U.S.C. § 1581 complaints or buying/prosecuting claims before CIT requires admitted US trade counsel under CIT Rule 74 (G-42)."
+  },
+  "blade4_ftz_zones_count": 261,
+  "blade1_sec_distinct_discovered": null
+}

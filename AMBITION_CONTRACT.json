@@ -8,10 +8,12 @@
   "pillars": [
     {
       "pillar_id": "P1_Z3_SYMBOLIC_TARIFF_AND_DRAWBACK_SOLVER",
-      "promised_morphology": "Real Z3 SMT/Optimize symbolic solver (`z3.Int`, `z3.Real`, `z3.Bool`, `z3.Optimize`) for 19 U.S.C. 1313(j)(2) substitution drawback global bipartite matching, 19 CFR 146.65 US FTZ NPF/PF election (Sec.301/AD-CVD PF guarded), coupled USMCA/FTA RVC x WTO Art. 8(1)(c) hardware-AI value decoupling, and live USITC rate/drawback frontier analysis with zero fake z3.BoolVal theater or synthetic fallback lots.",
+      "promised_morphology": "Real Z3 SMT/Optimize symbolic solver (`z3.Int`, `z3.Real`, `z3.Bool`, `z3.Optimize`) powering Blade 0 Tariff-Tree Inverter (coupled USMCA/FTA RVC x WTO Art. 8(1)(c) hardware-AI decoupling + live USITC Ch.99 Subchapter III U.S. Notes) and Blade 1 Persistent Cross-Entity 19 U.S.C. 1313(j)(2) Drawback Orderbook (`DrawbackExchange`: 99% lesser-of-two, 5-yr leap-aware anniversary, USMCA 1313(j)(4) CA/MX bar, Sec.232/AD-CVD exclusion, CBP Form 7551 / 19 CFR 190.32(b) transfer dossiers, live US Census bilateral HTS8 liquidity, >=25 ranked SEC EDGAR XBRL filers, live CBP Licensed Customs Broker directory) with zero fake z3.BoolVal theater or synthetic fallback lots.",
       "required_artifact_globs": [
         "sovereign_tariff_fleet/z3_core.py",
-        "sovereign_tariff_fleet/models.py"
+        "sovereign_tariff_fleet/models.py",
+        "sovereign_tariff_fleet/usitc_ch99_notes.py",
+        "sovereign_tariff_fleet/drawback_exchange.py"
       ],
       "required_symbols_or_patterns": [
         "z3\\.Optimize",
@@ -21,10 +23,13 @@
         "solve_hts_drawback_statutory_frontier",
         "solve_hts_rate_inversion_frontier",
         "invert_tariff_tree",
-        "prove_drawback_match_and_optimize"
+        "prove_drawback_match_and_optimize",
+        "DrawbackExchange",
+        "fetch_hts_bilateral_liquidity",
+        "scan_sec_drawback_leaderboard"
       ],
-      "live_prey_source": "https://hts.usitc.gov/reststop/search + https://www.ecfr.gov/api/renderer/v1",
-      "metamorphic_proof": "Verified via verify_limb_fidelity.py --metamorphic-diff on evidence/live_probe_850760.json (MFN 3.4%, 336.6 bps, 20 USITC FTA ISO2) vs evidence/live_probe_854143.json (MFN 0.0% + Ch.99 15.0%, 1485.0 bps) vs evidence/live_probe_870829.json (MFN 2.5%, 247.5 bps); all emit total_recoverable_refund_usd=null without client CBP 7501 lots.",
+      "live_prey_source": "https://hts.usitc.gov/reststop/search + https://api.census.gov/data/timeseries/intltrade/ + https://efts.sec.gov/LATEST/search-index + https://www.cbp.gov/about/contact/brokers-listing",
+      "metamorphic_proof": "Verified via verify_limb_fidelity.py --metamorphic-diff on live RackNerd v3.0.0 probes (8507.60 MFN 3.4% + CN Ch.99 37.5%, Census bilateral pool $1.33B / $539.08M ceiling vs 8541.43 MFN 0.0% + CN Ch.99 65.0%, Census bilateral pool $11.64M / $5.76M ceiling vs 8708.29 vs 8471.50); all emit total_recoverable_refund_usd=null without real client CBP 7501 lots.",
       "exhausted_zero_license_bypasses": [],
       "status": "FORGED_VERIFIED",
       "gate_id": "",
@@ -32,23 +37,32 @@
     },
     {
       "pillar_id": "P2_LIVE_US_EU_PROCUREMENT_XBRL_AND_FEDREG_ENGINE",
-      "promised_morphology": "Live 24x7 hunting daemon and MCP/CLI pipeline ingesting USITC HTS/Ch.99, SAM.gov search + v2 opportunity detail (NAICS/PSC/POC), US Treasury USASpending historical contract award medians/incumbents, EU TED v3 real published-value tenders, SEC EDGAR EFTS + XBRL audited annual COGS/Revenue, and Federal Register structured statutory metadata with zero synthetic quotes, keyword score adders, or static corridor ratio tables.",
+      "promised_morphology": "Live non-loopback 4-Blade Public HTTPS Exchange & Streamable HTTP MCP (`https://tariff.fastmesh.dev`, `0.0.0.0:18896`, `exchange_server.py`, `hunter_daemon.py`, `mcp_and_cli.py`, `outreach_and_clearing.py`) integrating Blade 1 (Census/SEC/CBP Exchange), Blade 2 (SAM.gov deep SOW/attachment harvester + USASpending active SAM/UEI SDVOSB/HUBZone prime matcher + CO-ready TAA RFI compiler), Blade 3 (CBP CROSS status + Customs Bulletin 19 U.S.C. 1625(c) revocations + US CIT slip opinions + Federal Register), Blade 4 (261 official US FTZ Board zones + Z3 19 CFR 146.65 PF-guarded inverted-tariff + SQLite Corridor Reverse-Auction), and verified multi-rail email (Resend tariff@fastmesh.dev -> AgentMail clearing-desk@agentmail.to) + Creem + Base USDC x402 clearing.",
       "required_artifact_globs": [
         "sovereign_tariff_fleet/live_feeds.py",
         "sovereign_tariff_fleet/dossier_and_clearing.py",
+        "sovereign_tariff_fleet/exchange_server.py",
         "sovereign_tariff_fleet/hunter_daemon.py",
-        "sovereign_tariff_fleet/mcp_and_cli.py"
+        "sovereign_tariff_fleet/mcp_and_cli.py",
+        "sovereign_tariff_fleet/govcon_spec_capture.py",
+        "sovereign_tariff_fleet/loper_bright_alpha.py",
+        "sovereign_tariff_fleet/ftz_syndicate.py",
+        "sovereign_tariff_fleet/outreach_and_clearing.py"
       ],
       "required_symbols_or_patterns": [
         "fetch_usitc_hts",
-        "fetch_sam_opportunity_detail",
-        "fetch_usaspending_benchmarks",
-        "fetch_sec_xbrl_companyfacts",
-        "fetch_eu_ted_tenders",
-        "dispatch_verified_dossier_via_resend"
+        "run_govcon_rfi_capture_pipeline",
+        "draft_co_rfi_response",
+        "get_cross_cit_catalysts",
+        "fetch_us_ftz_grantee_directory",
+        "discover_live_ftz_inverted_tariff",
+        "submit_corridor_bid",
+        "register_public_exchange_route",
+        "process_clearing_intake",
+        "dispatch_verified_email"
       ],
-      "live_prey_source": "https://sam.gov/api/prod/sgs/v1/search/ + https://api.usaspending.gov/api/v2/search/spending_by_award/ + https://api.ted.europa.eu/v3/notices/search + https://data.sec.gov/api/xbrl/companyfacts/ + https://www.federalregister.gov/api/v1/documents.json",
-      "metamorphic_proof": "Verified via verify_limb_fidelity.py --probe-json across 3 live RackNerd Z3 packets (evidence/live_probe_850760.json, evidence/live_probe_854143.json, evidence/live_probe_870829.json) showing distinct NAICS/USASpending historical medians ($67.9M / $1.79B / $21.6M), distinct SEC XBRL COGS ($38.2M RVP / $340.2M COOK), and 0 constant-output violations.",
+      "live_prey_source": "https://tariff.fastmesh.dev/health + https://sam.gov/api/prod/sgs/v1/search/ + https://api.usaspending.gov/api/v2/search/spending_by_award/ + https://api.ted.europa.eu/v3/notices/search + https://www.cit.uscourts.gov/ + https://ofis.trade.gov/Zones",
+      "metamorphic_proof": "Verified via verify_limb_fidelity.py --probe-json across live RackNerd v3.0.0 probes (evidence/live_probe_850760.json, evidence/live_probe_854143.json, evidence/live_probe_870829.json, evidence/live_probe_847150.json) plus non-loopback public HTTPS E2E checks against https://tariff.fastmesh.dev showing 0 static/behavioral/anchor violations and is_loopback_only_server=false.",
       "exhausted_zero_license_bypasses": [],
       "status": "FORGED_VERIFIED",
       "gate_id": "",
@@ -56,45 +70,48 @@
     },
     {
       "pillar_id": "P3_CBP_ACE_DRAWBACK_FILING_AND_VERIFIED_OUTREACH",
-      "promised_morphology": "Filing binding 19 U.S.C. 1313(j)(2) substitution drawback claims on real client CBP Form 7501 / ACE ITRAC entry lots and dispatching verified SEC EDGAR contingency audit packs to public filers (VICR/HELE/KOSS/RVP) for 15-25% contingency recovery splits.",
+      "promised_morphology": "Filing binding 19 U.S.C. 1313(j)(2) substitution drawback claims on real client CBP Form 7501 / ACE ITRAC entry lots via CBP-licensed US Customs Brokers and executing contingency recovery splits.",
       "required_artifact_globs": [
-        "sovereign_tariff_fleet/dossier_and_clearing.py",
-        "sovereign_tariff_fleet/live_feeds.py"
+        "sovereign_tariff_fleet/drawback_exchange.py",
+        "sovereign_tariff_fleet/outreach_and_clearing.py",
+        "sovereign_tariff_fleet/dossier_and_clearing.py"
       ],
       "required_symbols_or_patterns": [
-        "dispatch_verified_dossier_via_resend",
+        "DrawbackExchange",
+        "dispatch_verified_email",
+        "process_clearing_intake",
         "prove_drawback_match_and_optimize"
       ],
-      "live_prey_source": "https://efts.sec.gov/LATEST/search-index + https://data.sec.gov/api/xbrl/companyfacts/",
-      "metamorphic_proof": "Resend dispatch fails closed with blocked_by_hard_gate=G-38 when custom domain DNS is absent; Stage 1 returns total_recoverable_refund_usd=null without real CBP 7501 lots.",
+      "live_prey_source": "https://api.census.gov/data/timeseries/intltrade/ + https://efts.sec.gov/LATEST/search-index + https://www.cbp.gov/about/contact/brokers-listing",
+      "metamorphic_proof": "Live Resend (tariff@fastmesh.dev DKIM/SPF/DMARC verified) and AgentMail (clearing-desk@agentmail.to) outbound email rails are verified HTTP 200; persistent SQLite orderbook + 224-issuer SEC leaderboard + 2,589 CBP licensed broker directory are live at https://tariff.fastmesh.dev; formal CBP ACE Form 7551 submission remains honestly gated behind licensed broker signature (G-38) and confidential client 7501 lots (G-42).",
       "exhausted_zero_license_bypasses": [
-        "19 CFR 111 restricts US customs business and CBP ACE drawback filing strictly to licensed US Customs Brokers; non-licensed autonomous filing is unlawful.",
-        "Public USITC, eCFR, and SEC EDGAR XBRL APIs disclose aggregate 10-K COGS and HTS schedules only; entry-level CBP Form 7501 / ACE ITRAC import-export lots are confidential importer records requiring client intake or paid manifest data (G-42).",
-        "Resend API sandbox blocks third-party corporate recipient delivery without verified custom DNS domain records (G-38).",
-        "Deployed zero-license clearing front-ends (MIT repo, Official MCP Registry, Creem checkout, and paid Base USDC x402 Bazaar endpoints) to monetize solver access while licensed broker & data gates remain pending."
+        "19 CFR Part 111 restricts US customs business and CBP ACE drawback filing strictly to licensed US Customs Brokers; non-licensed autonomous filing is unlawful (G-38 broker signature).",
+        "Public USITC, US Census, and SEC EDGAR XBRL APIs disclose HTS8 bilateral totals and 10-K COGS only; confidential entry-level CBP Form 7501 / ACE ITRAC records require direct client lot intake via POST /api/exchange/lots or licensed broker clearing (G-42).",
+        "Resolved email DNS wall via verified fastmesh.dev Resend + AgentMail dual rails and deployed public live 1313(j)(2) orderbook + Creem ($650 Drawback Pack) + Base USDC x402 MCP clearing front-ends."
       ],
       "status": "BLOCKED_BY_HARD_GATE",
       "gate_id": "G-38, G-42",
-      "evidence_ref": "dossiers/VICR_tariff_drawback_dossier.md"
+      "evidence_ref": "evidence/rails_audit.json"
     },
     {
       "pillar_id": "P4_LIVE_SAM_GOV_AND_EU_TED_TAA_BID_SUBMISSION",
-      "promised_morphology": "Submitting binding US federal SAM.gov RFI/RFP responses and EU TED bids using TAA-compliant (48 CFR 25.4) micro-assembly and real factory landed-cost BOM quotes to capture incumbent price-cliff margins.",
+      "promised_morphology": "Submitting binding US federal SAM.gov RFI/RFP offers and EU TED bids using TAA-compliant (48 CFR 25.4) micro-assembly, SDVOSB/HUBZone prime teaming (FAR 52.219-14), and real factory landed-cost BOM quotes.",
       "required_artifact_globs": [
-        "sovereign_tariff_fleet/z3_core.py",
-        "sovereign_tariff_fleet/live_feeds.py"
+        "sovereign_tariff_fleet/govcon_spec_capture.py",
+        "sovereign_tariff_fleet/z3_core.py"
       ],
       "required_symbols_or_patterns": [
-        "solve_taa_rfi_arbitrage",
-        "fetch_sam_gov_rfi_opportunities",
-        "fetch_eu_ted_tenders"
+        "run_govcon_rfi_capture_pipeline",
+        "draft_co_rfi_response",
+        "fetch_usaspending_prime_teaming_candidates",
+        "solve_prime_teaming_split_z3"
       ],
-      "live_prey_source": "https://sam.gov/api/prod/sgs/v1/search/ + https://api.ted.europa.eu/v3/notices/search",
-      "metamorphic_proof": "Verified Z3 FAR-15 bid-cliff SAT/UNSAT solver accepts real caller BOM/quote inputs and emits optimal_bid_usd=null with pricing_status=requires_caller_bom_and_incumbent_quote when unquoted.",
+      "live_prey_source": "https://sam.gov/api/prod/sgs/v1/search/ + https://api.usaspending.gov/api/v2/search/spending_by_award/ + https://api.ted.europa.eu/v3/notices/search",
+      "metamorphic_proof": "Verified live SAM.gov SOW/attachment extraction + USASpending active SAM/UEI SDVOSB/HUBZone prime teaming matcher + Z3 FAR-15/prime-sub optimizer emitting optimal_prime_bid_unit_usd=null + CALLER_BOM_QUOTE_REQUIRED when unquoted.",
       "exhausted_zero_license_bypasses": [
-        "48 CFR 9.1 and SAM.gov require an active legal entity registration (EIN + UEI + CAGE) and physical TAA-designated manufacturing partner (MX/SG/CA/PL/TW) to submit binding federal offers (G-39).",
-        "Public SAM.gov and USASpending endpoints disclose historical NAICS award medians and POC emails only, not live factory landed BOM quotes (G-42).",
-        "Forged live SAM.gov detail + USASpending + EU TED v3 pipeline and Z3 FAR-15 optimizer so real factory quotes plug directly in with zero code changes once G-39/G-42 unlock."
+        "48 CFR 9.1 and SAM.gov require an active legal entity registration (EIN + UEI + CAGE) or countersigned SDVOSB/HUBZone prime-teaming agreement to submit binding federal offers (G-39).",
+        "Public SAM.gov and USASpending endpoints disclose historical NAICS award medians, SOW specs, and active prime UEIs only — not binding factory landed BOM quotes (G-42).",
+        "Forged full zero-license SDVOSB/HUBZone prime-teaming matcher and CO-ready TAA RFI spec-shaping compiler at https://tariff.fastmesh.dev/api/govcon/rfi-packets so real factory quotes and prime NDA sign-offs plug straight in."
       ],
       "status": "BLOCKED_BY_HARD_GATE",
       "gate_id": "G-39, G-42",
@@ -102,20 +119,26 @@
     },
     {
       "pillar_id": "P5_POST_LOPER_BRIGHT_CIT_LITIGATION_AND_CORRIDOR_SYNDICATE",
-      "promised_morphology": "Originating post-Loper Bright US Court of International Trade (28 U.S.C. 1581) statutory-overreach claims and executing US FTZ (19 U.S.C. 81a) / bilateral FTA trade-corridor syndication.",
+      "promised_morphology": "Originating post-Loper Bright US Court of International Trade (28 U.S.C. 1581(i)) statutory-overreach claims via CBP CROSS / Customs Bulletin 19 U.S.C. 1625(c) catalysts and executing US FTZ (19 U.S.C. 81a) / bilateral FTA corridor reverse-auctions.",
       "required_artifact_globs": [
+        "sovereign_tariff_fleet/loper_bright_alpha.py",
+        "sovereign_tariff_fleet/ftz_syndicate.py",
         "sovereign_tariff_fleet/z3_core.py"
       ],
       "required_symbols_or_patterns": [
-        "evaluate_loper_bright_and_corridor",
-        "evaluate_ftz_inverted_tariff"
+        "get_cross_cit_catalysts",
+        "fetch_cbp_bulletin_revocations",
+        "fetch_cit_slip_opinions",
+        "fetch_us_ftz_grantee_directory",
+        "discover_live_ftz_inverted_tariff",
+        "CorridorReverseAuctionLedger"
       ],
-      "live_prey_source": "https://www.federalregister.gov/api/v1/documents.json + https://data.sec.gov/api/xbrl/companyfacts/",
-      "metamorphic_proof": "Verified Federal Register procedural classification uses structured agency/CFR/comment-window metadata and corridor comparison derives exclusively from live USITC rates or real Z3 BOM solutions.",
+      "live_prey_source": "https://rulings.cbp.gov/api/stat/lastupdate + https://www.cbp.gov/trade/rulings/bulletin-decisions + https://www.cit.uscourts.gov/ + https://ofis.trade.gov/Zones + https://www.federalregister.gov/api/v1/documents.json",
+      "metamorphic_proof": "Verified live CBP CROSS (222,553 indexed rulings, honest reCAPTCHA status with zero bypass), CBP Customs Bulletin 1625(c) PDFs, 306 CIT slip opinions (40 1581(i)), 261 official US FTZ zones, Z3 PF-locked inverted-tariff proofs, and SQLite Corridor Reverse-Auction Z3 Pareto ranking.",
       "exhausted_zero_license_bypasses": [
-        "Filing formal 28 U.S.C. 1581 complaints before the US Court of International Trade requires admitted US trade counsel under CIT Rule 74 (non-UPL statutory boundary; G-42).",
-        "Activating US Foreign-Trade Zone inverted-tariff production authority (19 CFR 146.65) requires an FTZ grantee/operator agreement and real importer BOM intake (G-38, G-42).",
-        "Forged deterministic statutory evidence compiler (Federal Register + SEC XBRL + Z3 FTZ NPF/PF solver) as a zero-UPL analytical weapon ready for trade counsel co-counseling."
+        "Filing formal 28 U.S.C. 1581 complaints or acquiring/prosecuting litigation claims before the US Court of International Trade requires admitted US trade counsel under CIT Rule 74 (non-UPL statutory boundary; G-42).",
+        "Activating US Foreign-Trade Zone inverted-tariff production authority (19 CFR 146.65) requires an executed FTZ grantee/operator agreement and real importer BOM intake (G-38, G-42).",
+        "Forged live public catalyst terminal (/api/cross-cit/catalysts) and interactive FTZ/corridor reverse-auction hall (/api/ftz/auctions, /api/ftz/bids) + Creem FTZ Syndicate ($1,495) clearing ready for trade counsel & FTZ operators."
       ],
       "status": "BLOCKED_BY_HARD_GATE",
       "gate_id": "G-38, G-42",
