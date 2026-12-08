@@ -1,7 +1,7 @@
 {
   "card_id": "crossborder-tariff-sovereignty-fleet",
   "conversation_id": "7bb624d5-5183-44f2-b8e9-df8ff79bdbbf",
-  "version": "2.1.0",
+  "version": "2.1.1",
   "scale": "civilization",
   "layer": "L2_sovereign_organism",
   "tier": "curated",
@@ -11,10 +11,10 @@
   "stranger_cash_usd": 0.0,
   "ambition_contract": "AMBITION_CONTRACT.json",
   "repo_url": "https://github.com/pjrpjr/sovereign-tariff-fleet",
-  "release_url": "https://github.com/pjrpjr/sovereign-tariff-fleet/releases/tag/v2.1.0",
+  "release_url": "https://github.com/pjrpjr/sovereign-tariff-fleet/releases/tag/v2.1.1",
   "portal_url": "https://pjrpjr.github.io/sovereign-tariff-fleet/",
   "llms_txt_url": "https://pjrpjr.github.io/sovereign-tariff-fleet/llms.txt",
-  "mcp_registry_id": "io.github.pjrpjr/sovereign-tariff-fleet@2.1.0 (active, isLatest=true, published 2026-12-07T23:47:45Z via github-oidc)",
+  "mcp_registry_id": "io.github.pjrpjr/sovereign-tariff-fleet@2.1.1 (active, isLatest=true, published 2026-12-08T00:28:53Z via github-oidc)",
   "x402scan_resource_ids": [
     "2032197c-627e-49fc-9488-b464bc3d502e",
     "e3176be4-475f-4049-9951-98b6b25308b7"
@@ -79,5 +79,5 @@
   ],
   "blocking_gates": ["G-38", "G-39", "G-42", "G-14"],
   "usitc_ch99_release": "2026HTSRev24",
-  "updated_at_utc": "2026-12-07T23:46:00Z"
+  "updated_at_utc": "2026-12-08T00:29:00Z"
 }
