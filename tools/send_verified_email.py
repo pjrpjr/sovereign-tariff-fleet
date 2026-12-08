@@ -60,6 +60,7 @@ def main(argv: List[str] | None = None) -> int:
     ap.add_argument("--target-name", default="", help="Recipient organization or contact name")
     ap.add_argument("--evidence-ref", default="", help="Path or URL to verified evidence packet")
     ap.add_argument("--reply-to", default="clearing-desk@agentmail.to", help="Reply-To inbox monitored by check_inbox_replies.py")
+    ap.add_argument("--prefer-rail", default="resend", choices=["resend", "agentmail"], help="Primary rail order (resend or agentmail)")
     ap.add_argument("--force-duplicate", action="store_true", help="Allow sending to an already-contacted recipient")
     ap.add_argument("--dry-run", action="store_true", help="Validate & compute idempotency hash without sending")
     args = ap.parse_args(argv)
@@ -80,6 +81,7 @@ def main(argv: List[str] | None = None) -> int:
     target_name = str(payload.get("target_name") or args.target_name).strip()
     evidence_ref = str(payload.get("evidence_ref") or args.evidence_ref).strip()
     reply_to = str(payload.get("reply_to") or args.reply_to).strip()
+    prefer_rail = str(payload.get("prefer_rail") or args.prefer_rail).strip()
     dry_run = bool(payload.get("dry_run") or args.dry_run)
     force_dup = bool(payload.get("force_duplicate") or args.force_duplicate)
 
@@ -116,6 +118,7 @@ def main(argv: List[str] | None = None) -> int:
         text_body=body,
         idempotency_key=idem_key,
         reply_to=reply_to,
+        prefer_rail=prefer_rail,
     )
     record = {
         "sent_at_utc": datetime.now(timezone.utc).isoformat(),
@@ -130,9 +133,10 @@ def main(argv: List[str] | None = None) -> int:
         "reply_to": reply_to,
         "evidence_ref": evidence_ref,
         "idempotency_key": idem_key,
-        "rail_used": res.get("rail_used") or res.get("provider"),
+        "rail_used": res.get("rail") or res.get("rail_used") or res.get("provider"),
+        "from_email": res.get("from_email"),
         "message_id": res.get("message_id") or res.get("id"),
-        "error": res.get("error"),
+        "error": res.get("error") or res.get("reason") or (res.get("escalation_attempts")[-1].get("error") if res.get("escalation_attempts") else None),
     }
     _append_log(record)
     print(json.dumps({"dispatch": res, "log_record": record}, indent=2, ensure_ascii=False))
