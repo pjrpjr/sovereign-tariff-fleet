@@ -14,7 +14,7 @@ import re
 import socket
 from statistics import median
 import sys
-from typing import Any, Mapping
+from typing import Any, Mapping, Sequence
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urlencode, urlparse
 from urllib.request import Request, urlopen
@@ -173,6 +173,7 @@ def fetch_usitc_hts(
     limit: int = 15,
     timeout: float = 15.0,
     include_ch99_notes: bool = True,
+    candidate_hubs: Sequence[str] | None = None,
 ) -> dict[str, Any]:
     """Query live USITC HTS REST API + official Chapter 99 Subchapter III U.S. Notes & exportList."""
     q = (keyword_or_hts or "").strip()
@@ -249,10 +250,6 @@ def fetch_usitc_hts(
                 break
 
     primary_hts8 = primary_row["hts_digits"][:8] if primary_row is not None else ""
-    search_ch99_rows: list[dict[str, Any]] = [
-        classify_ch99_entry(htsno, desc, gen_raw, spec_raw, primary_hts8=primary_hts8)
-        for htsno, desc, gen_raw, spec_raw in raw_ch99_items
-    ]
 
     # Enrich with official live USITC Chapter 99 Subchapter III U.S. Notes + exportList (release-cached)
     notes_ch99_rows: list[dict[str, Any]] = []
@@ -261,6 +258,7 @@ def fetch_usitc_hts(
     ch99_release_name = ""
     ch99_release_date = ""
     ch99_notes_meta: dict[str, Any] = {"ok": False, "status": "skipped"}
+    idx_headings: Mapping[str, Any] = {}
 
     if include_ch99_notes and primary_hts8:
         idx_res = get_live_ch99_notes_index(
@@ -270,9 +268,13 @@ def fetch_usitc_hts(
         )
         if idx_res.get("ok") and isinstance(idx_res.get("index"), dict):
             idx_obj = idx_res["index"]
+            idx_headings = idx_obj.get("headings") or {}
             ch99_release_name = str(idx_obj.get("release_name") or "")
             ch99_release_date = str(idx_obj.get("release_date") or "")
-            looked = lookup_ch99_from_index(idx_obj, primary_hts8)
+            if candidate_hubs is not None:
+                looked = lookup_ch99_from_index(idx_obj, primary_hts8, candidate_hubs=candidate_hubs)
+            else:
+                looked = lookup_ch99_from_index(idx_obj, primary_hts8)
             notes_ch99_rows = looked.get("ch99_rows") or []
             exclusion_notices = looked.get("exclusion_notices") or []
             conditional_notices = looked.get("conditional_notices") or []
@@ -286,7 +288,26 @@ def fetch_usitc_hts(
         else:
             ch99_notes_meta = {"ok": False, "error": idx_res.get("error", "ch99_notes_unavailable")}
 
-    # Merge Note-backed Chapter 99 entries (authoritative) + direct search hits without duplication
+    # Classify direct search Ch.99 hits while respecting suspended/expired status & superior descriptions from live Notes index
+    search_ch99_rows: list[dict[str, Any]] = []
+    for htsno, desc, gen_raw, spec_raw in raw_ch99_items:
+        meta = idx_headings.get(htsno) if isinstance(idx_headings, Mapping) else None
+        eff_status = str(meta.get("status") or "active") if isinstance(meta, Mapping) else "active"
+        if eff_status in ("suspended", "expired"):
+            continue
+        eff_desc = str(meta.get("description") or desc) if isinstance(meta, Mapping) else desc
+        search_ch99_rows.append(
+            classify_ch99_entry(
+                htsno,
+                eff_desc,
+                gen_raw,
+                spec_raw,
+                primary_hts8=primary_hts8,
+                effective_status=eff_status,
+            )
+        )
+
+    # Merge Note-backed Chapter 99 entries (authoritative) + active direct search hits without duplication
     ch99_rows: list[dict[str, Any]] = []
     seen_ch99: set[tuple[str, bool]] = set()
     for c in notes_ch99_rows:
@@ -331,7 +352,7 @@ def fetch_usitc_hts(
             column2_other_rate=parse_usitc_rate_fraction(primary_row["other_rate"]),
             special_raw=primary_row["special_rate"],
             special_fta_iso2=frozenset(primary_row["special_fta_iso2"]),
-            ch99_surcharges=tuple(ch99_rows[:24]),
+            ch99_surcharges=tuple(ch99_rows[:48]),
             max_observed_ch99_add_rate=cn_ch99_rate,
             cn_applicable_ch99_rate=cn_ch99_rate,
             drawback_eligible_ch99_rate=drawback_ch99,
@@ -353,7 +374,7 @@ def fetch_usitc_hts(
         "resolved_hts8": schedule.hts8 if schedule else None,
         "schedule": schedule,
         "rows": rows,
-        "ch99_rows": ch99_rows[:24],
+        "ch99_rows": ch99_rows[:48],
         "ch99_notes_status": ch99_notes_meta,
         "raw_http_sha256": res["raw_http_sha256"],
         "fetched_at_utc": res["fetched_at_utc"],

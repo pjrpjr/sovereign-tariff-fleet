@@ -84,7 +84,8 @@ def run_live_tariff_xray(
     compose_bazaar: bool = False,
 ) -> dict[str, Any]:
     """Execute uncastrated live 4-stage X-Ray across official US/EU feeds & real Z3 solver (ZERO synthetic fallbacks)."""
-    hts_res = fetch_usitc_hts(hts_or_keyword, limit=12)
+    hubs_for_lookup = tuple(dict.fromkeys([proposed_origin_iso2.strip().upper() or "MX", "CN", "MX", "CA", "SG", "KR", "PL", "VN", "GB", "JP", "TW"]))
+    hts_res = fetch_usitc_hts(hts_or_keyword, limit=12, candidate_hubs=hubs_for_lookup)
     sec_301 = fetch_sec_edgar_tariff_filers(sec_query, limit=6, enrich_xbrl=True)
     sec_drawback = fetch_sec_edgar_tariff_filers('"duty drawback" "customs"', forms="10-K", limit=5, enrich_xbrl=True)
     sam_res = fetch_sam_gov_rfi_opportunities(sam_query, notice_types="r,p,o", size=6, enrich_details=True)

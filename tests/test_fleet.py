@@ -32,6 +32,8 @@ from sovereign_tariff_fleet.models import (
     OriginSplitScenario,
     USITCRateSchedule,
     classify_ch99_entry,
+    compute_ch99_rate_for_hub,
+    compute_drawback_eligible_ch99_rate,
     parse_ch99_incremental_rate,
     parse_usitc_rate_fraction,
     parse_usitc_special_fta_iso2,
@@ -449,7 +451,7 @@ class TestTAARFIAndMCP(unittest.TestCase):
         lines = [json.loads(ln) for ln in out_buf.getvalue().strip().splitlines()]
         self.assertEqual(len(lines), 3)
         self.assertEqual(lines[0]["result"]["serverInfo"]["name"], "sovereign-tariff-fleet")
-        self.assertEqual(lines[0]["result"]["serverInfo"]["version"], "2.1.0")
+        self.assertEqual(lines[0]["result"]["serverInfo"]["version"], "2.1.1")
         self.assertEqual(len(lines[1]["result"]["tools"]), 4)
         tool_out = json.loads(lines[2]["result"]["content"][0]["text"])
         self.assertTrue(tool_out["ok"])
@@ -503,31 +505,31 @@ class TestStatutoryEdgeCasesAndHardening(unittest.TestCase):
         self.assertEqual(by_hub_jp["CN"]["effective_rate_pct"], 0.0)
         self.assertEqual(by_hub_jp["MX"]["rate_reduction_vs_observed_baseline_bps"], 0.0)
 
-        # 2) 8541.43 + 9903.45.40/.41/.42/.46 (Global Sec.201/Note 42) applies to KR, PL(EU), MX, US_FTZ domestic too!
+        # 2) 8541.43 + 9903.45.40/.41/.42/.46 (Note 42 Sec.232 Proclamation 11052) applies to KR, PL(EU), MX, US_FTZ domestic & BARS 1313(j)(2) drawback!
         c_40 = classify_ch99_entry(
             "9903.45.40",
-            "Photovoltaic modules (provided for in subheading 8541.43.00)",
+            "Photovoltaic modules (provided for in subheading 8541.43.00), U.S. note 42",
             "The duty provided in the applicable subheading + 15%",
             "The duty provided in the applicable subheading + 15%",
             primary_hts8="85414300",
         )
         c_41 = classify_ch99_entry(
             "9903.45.41",
-            "Photovoltaic modules (provided for in subheading 8541.43.00), that are the product of South Korea or of a member nation of the European Union",
+            "Photovoltaic modules (provided for in subheading 8541.43.00), that are the product of South Korea or of a member nation of the European Union, U.S. note 42",
             "15%",
             "15%",
             primary_hts8="85414300",
         )
         c_42 = classify_ch99_entry(
             "9903.45.42",
-            "Photovoltaic modules (provided for in subheading 8541.43.00) that are the product of the United Kingdom",
+            "Photovoltaic modules (provided for in subheading 8541.43.00) that are the product of the United Kingdom, U.S. note 42",
             "The duty provided in the applicable subheading + 10%",
             "The duty provided in the applicable subheading + 10%",
             primary_hts8="85414300",
         )
         c_46 = classify_ch99_entry(
             "9903.45.46",
-            "Photovoltaic modules provided for in subheading 8541.43.00",
+            "Photovoltaic modules provided for in subheading 8541.43.00, U.S. note 42",
             "The duty provided in the applicable subheading + $0.38/watt",
             "The duty provided in the applicable subheading + $0.38/watt",
             primary_hts8="85414300",
@@ -541,7 +543,10 @@ class TestStatutoryEdgeCasesAndHardening(unittest.TestCase):
         )
         f1_sol = solve_hts_drawback_statutory_frontier(s_solar)
         f2_sol = solve_hts_rate_inversion_frontier(s_solar, candidate_hubs=("CN", "KR", "PL", "GB", "MX", "US_FTZ"))
-        self.assertAlmostEqual(f1_sol["statutory_combined_drawback_recovery_bps_of_value"], 1485.0, places=1)
+        self.assertEqual(c_40["program_class"], "SECTION_232_NATIONAL_SECURITY")
+        self.assertFalse(c_40["drawback_eligible"])
+        self.assertEqual(f1_sol["statutory_combined_drawback_recovery_bps_of_value"], 0.0)
+        self.assertTrue(any("9903.45.40" in x for x in f1_sol["excluded_non_drawback_ch99_headings"]))
         self.assertEqual(len(f1_sol["ch99_specific_duty_notes"]), 1)
         by_hub_sol = {r["assembly_hub"]: r for r in f2_sol["all_routes"]}
         self.assertEqual(by_hub_sol["CN"]["effective_rate_pct"], 15.0)
@@ -551,6 +556,11 @@ class TestStatutoryEdgeCasesAndHardening(unittest.TestCase):
         self.assertEqual(by_hub_sol["MX"]["effective_rate_pct"], 15.0)
         self.assertEqual(by_hub_sol["US_FTZ"]["effective_rate_pct"], 15.0)
         self.assertEqual(by_hub_sol["US_FTZ"]["reexport_effective_rate_pct"], 0.0)
+
+        # True Section 201 safeguard (e.g. 9903.45.30 quartz) remains drawback-eligible
+        c_201 = classify_ch99_entry("9903.45.30", "Quartz surface products, U.S. note 41", "25%", "25%", primary_hts8="68109900")
+        self.assertEqual(c_201["program_class"], "SECTION_201_SAFEGUARD")
+        self.assertTrue(c_201["drawback_eligible"])
 
         # 3) CN-only Section 301 (9903.88.01): MX/SG escape to 0%, PL pays MFN, US_FTZ stays PF-locked on domestic!
         c_301 = classify_ch99_entry(
@@ -991,7 +1001,7 @@ class TestUSITCChapter99NotesIngestion(unittest.TestCase):
         self.assertAlmostEqual(by_b["SG"]["effective_rate_pct"], 12.5, places=2)
         self.assertTrue(any("9903.94.05" in c for c in f1_b["ch99_conditional_notices"]))
 
-        # 2) 8541.43.00: 50% Sec.301 + 15% Note 42 = 65% CN (exempt from Note 52); MX 15% (saves 5000 bps); GB 10% (saves 5500 bps)
+        # 2) 8541.43.00: 50% Sec.301 + 15% Note 42 Sec.232 = 65% CN (exempt from Note 52); drawback 4950 bps (Sec.232 barred!); MX 15% (saves 5000 bps); GB 10% (saves 5500 bps)
         lk_sol = lookup_ch99_from_index(idx, "85414300")
         s_sol = USITCRateSchedule(
             hts_code="85414300",
@@ -1003,7 +1013,9 @@ class TestUSITCChapter99NotesIngestion(unittest.TestCase):
         f1_s = solve_hts_drawback_statutory_frontier(s_sol)
         f2_s = solve_hts_rate_inversion_frontier(s_sol, candidate_hubs=("CN", "MX", "GB", "US_FTZ"))
         self.assertAlmostEqual(f1_s["live_observed_ch99_max_add_pct"], 65.0, places=2)
-        self.assertAlmostEqual(f1_s["statutory_combined_drawback_recovery_bps_of_value"], 6435.0, places=1)
+        self.assertAlmostEqual(f1_s["live_drawback_eligible_ch99_pct"], 50.0, places=2)
+        self.assertAlmostEqual(f1_s["statutory_combined_drawback_recovery_bps_of_value"], 4950.0, places=1)
+        self.assertTrue(any("9903.45.40" in x for x in f1_s["excluded_non_drawback_ch99_headings"]))
         by_s = {r["assembly_hub"]: r for r in f2_s["all_routes"]}
         self.assertAlmostEqual(by_s["CN"]["effective_rate_pct"], 65.0, places=2)
         self.assertAlmostEqual(by_s["MX"]["effective_rate_pct"], 15.0, places=2)
@@ -1090,6 +1102,155 @@ class TestUSITCChapter99NotesIngestion(unittest.TestCase):
             self.assertEqual(calls["pdf"], 1)  # Did NOT re-download PDF!
             ch99_notes_mod._MEM_INDEX_CACHE.clear()
 
+    def test_ch99_regression_objstm_99038804_suspended_copper_wood_trucks_and_note52_exemptions(self) -> None:
+        ref_day = date(2026, 12, 8)
+        # 1) Adversarial /ObjStm with unsupported /ASCII85Decode filter & corrupt integers must NOT crash!
+        bad_pdf = (
+            b"%PDF-1.6\n"
+            b"1 0 obj\n<< /Type /ObjStm /N 2 /First 10 /Filter /ASCII85Decode >>\nstream\n"
+            b"~garbage_not_ints!~>\nendstream\nendobj\n%%EOF"
+        )
+        self.assertEqual(extract_subchapter_iii_us_notes_text(bad_pdf), "")
+        self.assertEqual(extract_subchapter_iii_us_notes_text(b"%PDF-1.6\ntruncated"), "")
+
+        # 2) Nested /Pages tree (depth 3) must traverse leaves in exact order
+        p_leaf = b"BT 1 0 0 1 46 740 Tm (SUBCHAPTER III 99-III-1 U.S. Notes)Tj 1 0 0 1 46 700 Tm (20. \\(a\\) Depth3Test)Tj ET"
+        comp_leaf = zlib.compress(p_leaf)
+        nested_pdf = (
+            b"%PDF-1.6\n"
+            b"1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n"
+            b"2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n"
+            b"3 0 obj\n<< /Type /Pages /Kids [4 0 R] /Count 1 >>\nendobj\n"
+            b"4 0 obj\n<< /Type /Page /Parent 3 0 R /Contents 5 0 R >>\nendobj\n"
+            + f"5 0 obj\n<< /Filter /FlateDecode /Length {len(comp_leaf)} >>\nstream\n".encode()
+            + comp_leaf
+            + b"\nendstream\nendobj\n%%EOF"
+        )
+        self.assertIn("Depth3Test", extract_subchapter_iii_us_notes_text(nested_pdf))
+
+        # 3) Statutory regression: 9903.88.04 (Note 20(g)), suspended/expired historical rows (Note 5/14/superior/other-than),
+        #    Note 16 UK copper exclusion, Note 37(d) wood furniture, Note 38(b) trucks, Note 52(e)/(j) pharma & UK/EU exemptions,
+        #    arbitrary origin AU/BR, and hub-scoped Note 52(f) non-stacking!
+        export_items = [
+            {"htsno": "", "indent": "0", "description": "Blue-mold cheese:"},
+            {"htsno": "9903.04.05", "indent": "1", "general": "200%", "special": "No change", "description": "In original loaves (provided for in subheading 0406.40.44)"},
+            {"htsno": "", "indent": "0", "description": "Articles the product of Austria, Belgium, Germany, or the United Kingdom:"},
+            {"htsno": "9903.08.14", "indent": "1", "general": "100%", "special": "", "description": "Lead-acid batteries, other than for vehicles of subheading 8703.80.00 (provided for in subheading 8507.20.80)"},
+            {"htsno": "", "indent": "0", "description": "Articles the product of Ukraine:"},
+            {"htsno": "9903.27.01", "indent": "1", "general": "100%", "special": "", "description": "Fuel oils (provided for in subheading 2710.19.06)"},
+            {"htsno": "", "indent": "0", "description": "New pneumatic tires, product of China, under U.S. note 14 to this subchapter:"},
+            {"htsno": "9903.40.05", "indent": "1", "general": "25%", "special": "", "description": "Radial tires (provided for in subheading 4011.10.10)"},
+            {"htsno": "", "indent": "0", "description": "Articles the product of France, Germany, Spain or the UK: [Compiler's note: Duties suspended.]"},
+            {"htsno": "9903.89.05", "indent": "1", "general": "The duty provided in the applicable subheading + 15%", "special": "", "description": "New airplanes (described in statistical reporting numbers 8802.40.0040)"},
+            {"htsno": "9903.88.04", "indent": "0", "general": "The duty provided in the applicable subheading + 25%", "special": "", "description": "China List 3 partial subheadings, U.S. note 20(g)"},
+            {"htsno": "9903.88.15", "indent": "0", "general": "The duty provided in the applicable subheading + 7.5%", "special": "", "description": "China List 4A, U.S. note 20(s)"},
+            {"htsno": "9903.82.02", "indent": "0", "general": "The duty provided in the applicable subheading + 50%", "special": "The duty provided in the applicable subheading + 50%", "description": "Articles of aluminum, steel, or copper, U.S. note 16(c)"},
+            {"htsno": "9903.82.04", "indent": "0", "general": "The duty provided in the applicable subheading + 25%", "special": "The duty provided in the applicable subheading + 25%", "description": "Articles of aluminum or of steel the product of the United Kingdom, U.S. note 16(d)"},
+            {"htsno": "9903.76.02", "indent": "0", "general": "The duty provided in the applicable subheading + 25%", "special": "The duty provided in the applicable subheading + 25%", "description": "Upholstered wooden furniture, subdivision (d) of U.S. note 37"},
+            {"htsno": "9903.76.20", "indent": "0", "general": "The duty provided in the applicable subheading + 10%", "special": "The duty provided in the applicable subheading + 10%", "description": "Wood products of the United Kingdom, subdivisions (d) and (f) of U.S. note 37"},
+            {"htsno": "9903.74.01", "indent": "0", "general": "The duty provided in the applicable subheading + 25%", "special": "The duty provided in the applicable subheading + 25%", "description": "Medium- and heavy-duty vehicles, subdivision (b) of U.S. note 38"},
+            {"htsno": "9903.05.01", "indent": "0", "general": "The duty provided in the applicable subheading + 25%", "special": "The duty provided in the applicable subheading + 25%", "description": "Articles the product of Brazil, U.S. note 50"},
+            {"htsno": "9903.05.23", "indent": "0", "general": "The duty provided in the applicable subheading + 12.5%", "special": "The duty provided in the applicable subheading + 12.5%", "description": "Articles the product of Australia, U.S. note 52"},
+            {"htsno": "9903.05.27", "indent": "0", "general": "The duty provided in the applicable subheading + 12.5%", "special": "The duty provided in the applicable subheading + 12.5%", "description": "Articles the product of Brazil, U.S. note 52"},
+            {"htsno": "9903.05.31", "indent": "0", "general": "The duty provided in the applicable subheading + 12.5%", "special": "The duty provided in the applicable subheading + 12.5%", "description": "Articles the product of China, U.S. note 52"},
+            {"htsno": "9903.05.81", "indent": "0", "general": "The duty provided in the applicable subheading + 10%", "special": "The duty provided in the applicable subheading + 10%", "description": "Articles the product of the United Kingdom, U.S. note 52"},
+        ]
+        notes_text = """
+5. The following provisions have been suspended pursuant to executive action: subheadings 9903.04.05 and 9903.04.10.
+6. Import quotas for upland cotton.
+14.(a) For the purposes of subheadings 9903.40.05 and 9903.40.10. No rate of duty provided for in such subheadings in chapter 99 shall be imposed on any article described in such subheadings after the close of September 25, 2012.
+15.(a) Sugar.
+16.(a) Aluminum, steel and copper.
+(c) Headings 9903.82.02-9903.82.26 apply:
+(i) Articles of aluminum: 7601
+(iii) Articles of steel: 7208.10.15
+(v) Articles of copper: 7408.11.60
+(d) Headings 9903.82.04 and 9903.82.05 apply to UK aluminum and steel.
+17.(a) [Compiler's note: expired.]
+20.(a) China Section 301.
+(g) For the purposes of heading 9903.88.04, products of China, shall be subject to 25%. The products of China that are subject to an additional 25 percent ad valorem rate of duty under heading 9903.88.04 are the following products of China:
+1. Other non-aromatic organo-inorganic compounds, provided for in 2931.90.90, except for such compounds provided for in statistical reporting number 2931.90.9051;
+2. Machines for voice/data, provided for in [subheading] 8517.62.00, except for such machines provided for in statistical reporting number 8517.62.0090;
+3. Upholstered seats, provided for in [subheading] 9401.61.40, except for such seats provided for in statistical reporting number 9401.61.4001;
+Notwithstanding U.S. note 1 to this subchapter.
+(s) Heading 9903.88.15 applies to:
+8517.62.00  0406.40.44
+21.(a) End.
+37.(a) Wood.
+(b) The rates of duty set forth in heading 9903.76.01 apply to: 4403.11.00
+(c) Heading 9903.76.02 wood furniture.
+(d) The rates of duty set forth in headings 9903.76.02, 9903.76.20 apply to:
+9401.61.4011
+(e) Except for as provided by heading 9903.76.04.
+38.(a) Trucks.
+(b) The rate of duty set forth in heading 9903.74.01 applies to:
+8704.22.51
+(c) Heading 9903.74.02 applies to buses:
+8702.40.31
+(d) Heading 9903.74.03 applies.
+39.(a) Chips.
+50.(a) Heading 9903.05.01 imposes 25% on Brazil. As provided in heading 9903.05.03: 8517.62.00 As provided in heading 9903.05.04:
+51.(a) Canada.
+52.(a) Headings 9903.05.20-9903.05.84 impose additional duties.
+(b) As provided in heading 9903.05.86: 8517.62.00
+(c) As provided in heading 9903.05.87: 0805.90.01
+(d) As provided in heading 9903.05.88:
+(e) As provided in heading 9903.05.89: 2931.90.90
+(f) As provided in heading 9903.05.90: exempts Sec.232.
+(j)
+(1) As provided in heading 9903.05.96, the duty imposed by heading 9903.05.81 shall not apply to articles the product of the United Kingdom:
+9018.11.30
+(k) As provided in headings.
+"""
+        idx = build_ch99_notes_index(export_items, notes_text, release_name="2026HTSRev24", as_of=ref_day)
+
+        # 9903.88.04 restored on 8517.62.00 (+25% List 3, caveat for 8517620090)
+        lk_rtr = lookup_ch99_from_index(idx, "85176200")
+        cn_rtr, _ = compute_ch99_rate_for_hub(lk_rtr["ch99_rows"], Fraction(0), "CN")
+        self.assertEqual(cn_rtr, Fraction(25, 100))
+        self.assertTrue(any("8517620090" in c for c in lk_rtr["conditional_notices"]))
+
+        # 2931.90.90: 9903.88.04 (+25%) + Note 52 (+12.5%) = 37.5% CN, AU 12.5%, BR 37.5% (Note 50 + Note 52), pharma Note 52(e) notice surfaced
+        lk_org = lookup_ch99_from_index(idx, "29319090", candidate_hubs=("CN", "AU", "BR"))
+        self.assertEqual(compute_ch99_rate_for_hub(lk_org["ch99_rows"], Fraction(0), "CN")[0], Fraction(375, 1000))
+        self.assertEqual(compute_ch99_rate_for_hub(lk_org["ch99_rows"], Fraction(0), "AU")[0], Fraction(125, 1000))
+        self.assertEqual(compute_ch99_rate_for_hub(lk_org["ch99_rows"], Fraction(0), "BR")[0], Fraction(375, 1000))
+        self.assertTrue(any("9903.05.89" in c for c in lk_org["conditional_notices"]))
+
+        # 9401.61.40: 9903.88.04 (+25%) + Note 37(d) 9903.76.02 (+25% Sec.232) = 50% CN, GB 10% (9903.76.20), DB 25%
+        lk_furn = lookup_ch99_from_index(idx, "94016140")
+        self.assertEqual(compute_ch99_rate_for_hub(lk_furn["ch99_rows"], Fraction(0), "CN")[0], Fraction(50, 100))
+        self.assertEqual(compute_ch99_rate_for_hub(lk_furn["ch99_rows"], Fraction(0), "GB")[0], Fraction(10, 100))
+        self.assertEqual(compute_drawback_eligible_ch99_rate(lk_furn["ch99_rows"], Fraction(0)), Fraction(25, 100))
+
+        # 7408.11.60 copper: GB pays 50% (9903.82.02), NOT 25% UK aluminum/steel heading 9903.82.04!
+        lk_cu = lookup_ch99_from_index(idx, "74081160")
+        self.assertEqual(compute_ch99_rate_for_hub(lk_cu["ch99_rows"], Fraction(0), "GB")[0], Fraction(50, 100))
+        # 7208.10.15 steel: GB pays 25% (9903.82.04)!
+        lk_st = lookup_ch99_from_index(idx, "72081015")
+        self.assertEqual(compute_ch99_rate_for_hub(lk_st["ch99_rows"], Fraction(0), "GB")[0], Fraction(25, 100))
+
+        # 8704.22.51 medium/heavy truck: Note 38(b) 9903.74.01 (+25% Sec.232)
+        lk_trk = lookup_ch99_from_index(idx, "87042251")
+        self.assertEqual(compute_ch99_rate_for_hub(lk_trk["ch99_rows"], Fraction(0), "CN")[0], Fraction(25, 100))
+
+        # 9018.11.30: Note 52(j)(1) exempts UK from 9903.05.81 (0% GB, 12.5% CN)
+        lk_med = lookup_ch99_from_index(idx, "90181130")
+        self.assertEqual(compute_ch99_rate_for_hub(lk_med["ch99_rows"], Fraction(0), "GB")[0], Fraction(0))
+        self.assertEqual(compute_ch99_rate_for_hub(lk_med["ch99_rows"], Fraction(0), "CN")[0], Fraction(125, 1000))
+
+        # Suspended / expired / foreign historical rows NEVER leak onto CN or excluded subheadings!
+        self.assertEqual(compute_ch99_rate_for_hub(lookup_ch99_from_index(idx, "04064044")["ch99_rows"], Fraction(0), "CN")[0], Fraction(20, 100))
+        self.assertEqual(compute_ch99_rate_for_hub(lookup_ch99_from_index(idx, "87038000")["ch99_rows"], Fraction(0), "CN")[0], Fraction(125, 1000))
+        self.assertEqual(compute_ch99_rate_for_hub(lookup_ch99_from_index(idx, "27101906")["ch99_rows"], Fraction(0), "CN")[0], Fraction(125, 1000))
+        self.assertEqual(compute_ch99_rate_for_hub(lookup_ch99_from_index(idx, "40111010")["ch99_rows"], Fraction(0), "CN")[0], Fraction(125, 1000))
+        self.assertEqual(compute_ch99_rate_for_hub(lookup_ch99_from_index(idx, "88024000")["ch99_rows"], Fraction(0), "CN")[0], Fraction(125, 1000))
+
+        # Hub-scoped Note 52(f): Russia-only Sec.232 heading must NOT wipe out Note 52 for CN!
+        ru_232 = classify_ch99_entry("9903.85.67", "Aluminum articles that are the product of Russia", "Subheading + 200%", "", "76011060")
+        cn_52 = classify_ch99_entry("9903.05.31", "Articles the product of China, U.S. note 52", "Subheading + 12.5%", "Subheading + 12.5%", "76011060")
+        self.assertEqual(compute_ch99_rate_for_hub([ru_232, cn_52], Fraction(0), "CN")[0], Fraction(125, 1000))
+        self.assertEqual(compute_drawback_eligible_ch99_rate([ru_232, cn_52], Fraction(0)), Fraction(125, 1000))
 
 
 if __name__ == "__main__":

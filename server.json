@@ -8,7 +8,7 @@
     "url": "https://github.com/pjrpjr/sovereign-tariff-fleet",
     "source": "github"
   },
-  "version": "2.1.0",
+  "version": "2.1.1",
   "remotes": [
     {
       "type": "streamable-http",

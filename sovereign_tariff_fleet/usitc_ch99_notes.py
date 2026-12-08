@@ -30,7 +30,7 @@ USITC_CH99_EXPORT_URL = (
 )
 USITC_CH99_PDF_URL = "https://hts.usitc.gov/reststop/file?release=currentRelease&filename=Chapter%2099"
 
-INDEX_SCHEMA_VERSION = "usitc-ch99-notes-index/1.2"
+INDEX_SCHEMA_VERSION = "usitc-ch99-notes-index/1.3"
 
 _DEFAULT_HUBS_FOR_NOTE52: tuple[str, ...] = ("CN", "MX", "CA", "SG", "KR", "PL", "VN", "GB", "JP", "TW")
 
@@ -115,6 +115,12 @@ def evaluate_ch99_temporal_status(
             if "now in effect" not in body:
                 return "expired", None, None
 
+    # Also catch explicit USITC exportList footnotes stating suspension/expiration without [Compiler's note:] brackets
+    if re.search(r"\b(?:heading|subheading|provision)s?[^.;]{0,80}\b(?:are|is|have\s+been)\s+suspended\b", s, re.I):
+        return "suspended", None, None
+    if re.search(r"\bprovisions?\s+of\s+this\s+(?:heading|subheading)[^.;]{0,60}\bhave\s+expired\b", s, re.I):
+        return "expired", None, None
+
     eff_from: date | None = None
     eff_until: date | None = None
     is_before_exclusive = False
@@ -138,6 +144,16 @@ def evaluate_ch99_temporal_status(
         if dt_b is not None:
             eff_until = dt_b
             is_before_exclusive = True
+
+    if eff_until is None:
+        m_close = re.search(
+            rf"\b(?:no\s+rate\s+of\s+duty|expired)[^.;]{{0,120}}\bafter\s+the\s+close\s+of\s+{_DATE_PAT}",
+            s,
+            re.IGNORECASE,
+        )
+        if m_close:
+            eff_until = _parse_us_date_token(m_close.group(1), m_close.group(2), m_close.group(3))
+            is_before_exclusive = False
 
     if eff_until is None:
         m_thru = re.search(rf"\bthrough\s+{_DATE_PAT}", s, re.IGNORECASE)
@@ -216,6 +232,13 @@ def extract_subchapter_iii_us_notes_text(pdf_bytes: bytes) -> str:
         sp = obj_spans.get(num)
         return pdf_bytes[sp[0] : sp[1]] if sp is not None else b""
 
+    def _stream_filters(header_bytes: bytes) -> list[bytes]:
+        m_arr = re.search(rb"/Filter\s*\[([^\]]*)\]", header_bytes)
+        if m_arr:
+            return re.findall(rb"/([A-Za-z0-9]+)", m_arr.group(1))
+        m_one = re.search(rb"/Filter\s*/([A-Za-z0-9]+)", header_bytes)
+        return [m_one.group(1)] if m_one else []
+
     # Unpack PDF 1.5/1.6 compressed Object Streams (/Type /ObjStm) so /Catalog & /Pages tree resolve in order
     for num, (s_off, e_off) in list(obj_spans.items()):
         head_probe = pdf_bytes[s_off : min(e_off, s_off + 256)]
@@ -227,22 +250,31 @@ def extract_subchapter_iii_us_notes_text(pdf_bytes: bytes) -> str:
         ms = re.search(rb"stream\r?\n(.*?)\r?\nendstream", body, re.S)
         if not (m_first and m_n and ms):
             continue
+        filters = _stream_filters(body[: ms.start()])
+        if filters and filters != [b"FlateDecode"]:
+            continue
         first = int(m_first.group(1))
         n_objs = int(m_n.group(1))
         raw = ms.group(1)
-        if b"/FlateDecode" in body:
+        if filters == [b"FlateDecode"]:
             try:
                 raw = zlib.decompress(raw)
             except zlib.error:
                 continue
-        hdr_nums = [int(x) for x in raw[:first].split()]
+        if first < 0 or first > len(raw) or n_objs <= 0:
+            continue
+        try:
+            hdr_nums = [int(x) for x in raw[:first].split()]
+        except ValueError:
+            continue
         if len(hdr_nums) < 2 * n_objs:
             continue
         pairs = [(hdr_nums[2 * i], hdr_nums[2 * i + 1]) for i in range(n_objs)]
         content = raw[first:]
         for i, (onum, off) in enumerate(pairs):
             end_off = pairs[i + 1][1] if (i + 1 < len(pairs)) else len(content)
-            unpacked_objs[onum] = content[off:end_off]
+            if 0 <= off <= end_off <= len(content):
+                unpacked_objs[onum] = content[off:end_off]
 
     # Walk /Catalog -> /Pages -> /Page leaves in exact statutory document order
     all_nums = sorted(set(obj_spans.keys()) | set(unpacked_objs.keys()))
@@ -289,8 +321,11 @@ def extract_subchapter_iii_us_notes_text(pdf_bytes: bytes) -> str:
             ms = re.search(rb"stream\r?\n(.*?)\r?\nendstream", cb, re.S)
             if not ms:
                 continue
+            filters = _stream_filters(cb[: ms.start()])
+            if filters and filters != [b"FlateDecode"]:
+                continue
             r = ms.group(1)
-            if b"/FlateDecode" in cb[:256]:
+            if filters == [b"FlateDecode"]:
                 try:
                     r = zlib.decompress(r)
                 except zlib.error:
@@ -361,28 +396,80 @@ def _extract_non99_hts_codes(text: str, *, allow_4_and_6: bool = False) -> list[
     return out
 
 
-def _slice_us_note(notes_text: str, note_num: int, next_note_candidates: Sequence[int]) -> str:
-    """Locate and slice a specific numbered Subchapter III U.S. Note cleanly."""
+_NOTE_HEADER_CUES_RE = re.compile(
+    r"(?:\(a\)|\[Note\s+deleted|Action\s+Applicable|\[Compiler|The\s+following\s+provisions|"
+    r"Import\s+quotas|This\s+(?:subchapter|note)|(?:Heading|Headings|Subheading|Subheadings)\s+9903\.|"
+    r"For\s+the\s+purposes\s+of\s+(?:heading|subheading)|Effective\s+with\s+respect\s+to)",
+    re.IGNORECASE,
+)
+
+
+def _slice_us_note(notes_text: str, note_num: int, next_note_candidates: Sequence[int] = ()) -> str:
+    """Locate and slice a specific numbered Subchapter III U.S. Note cleanly (immune to skipped note numbers)."""
     start_pos: int | None = None
     for m in re.finditer(rf"(?m)^\s*{note_num}\.\s*", notes_text):
-        window = notes_text[m.start() : m.start() + 180]
-        if "(a)" in window or "Action Applicable" in window:
+        window = notes_text[m.start() : m.start() + 200]
+        if _NOTE_HEADER_CUES_RE.search(window):
             start_pos = m.start()
             break
     if start_pos is None:
         return ""
 
     end_pos = len(notes_text)
-    for nxt in next_note_candidates:
-        for m in re.finditer(rf"(?m)^\s*(?:\({nxt}\)|{nxt}\.)\s*", notes_text[start_pos + 20 :]):
-            abs_p = start_pos + 20 + m.start()
-            window = notes_text[abs_p : abs_p + 180]
-            if "(a)" in window or "[Note deleted" in window or "Action Applicable" in window or "[Compiler" in window:
-                end_pos = min(end_pos, abs_p)
-                break
-        if end_pos < len(notes_text):
+    explicit_set = set(next_note_candidates)
+    for m in re.finditer(r"(?m)^\s*(\d{1,2})\.\s*", notes_text[start_pos + 20 :]):
+        cand_num = int(m.group(1))
+        if cand_num <= note_num:
+            continue
+        # Accept explicit candidates OR any higher top-level note number (handles deleted/skipped note numbers)
+        if explicit_set and cand_num not in explicit_set and cand_num > note_num + 12:
+            continue
+        abs_p = start_pos + 20 + m.start()
+        window = notes_text[abs_p : abs_p + 200]
+        if _NOTE_HEADER_CUES_RE.search(window):
+            end_pos = abs_p
             break
     return notes_text[start_pos:end_pos]
+
+
+def _expand_9903_heading_refs(text: str) -> set[str]:
+    """Expand single 9903.XX.YY citations and inclusive ranges ('9903.04.15 through 9903.04.55' or '9903.45.01±9903.45.06')."""
+    out: set[str] = set()
+    for m in re.finditer(
+        r"\b(9903\.\d{2})\.(\d{2})\s*(?:through|to|[±–-])\s*(?:9903\.(\d{2})\.)?(\d{2})\b",
+        text,
+        re.IGNORECASE,
+    ):
+        pref = m.group(1)
+        sub_a = int(m.group(2))
+        mid_b = m.group(3)
+        sub_b = int(m.group(4))
+        if mid_b and mid_b != pref.split(".")[1]:
+            out.add(f"{pref}.{sub_a:02d}")
+            out.add(f"9903.{mid_b}.{sub_b:02d}")
+        elif sub_a <= sub_b and (sub_b - sub_a) <= 90:
+            for v in range(sub_a, sub_b + 1):
+                out.add(f"{pref}.{v:02d}")
+    for m in re.finditer(r"\b(9903\.\d{2}\.\d{2})\b", text):
+        out.add(m.group(1))
+    return out
+
+
+def _extract_direct_scope_codes(desc: str) -> list[str]:
+    """Extract ONLY explicitly scoped non-Ch.99 HTS codes ('provided for in subheading ...'), never 'other than' exclusions."""
+    out: list[str] = []
+    seen: set[str] = set()
+    for m in re.finditer(
+        r"\b(?:provided\s+for\s+in|classified\s+in|described\s+in)\s+"
+        r"(?:subheadings?|headings?|statistical\s+reporting\s+numbers?)\s+([^);]+)",
+        desc,
+        re.IGNORECASE,
+    ):
+        for code in _extract_non99_hts_codes(m.group(1), allow_4_and_6=False):
+            if code not in seen:
+                seen.add(code)
+                out.append(code)
+    return out
 
 
 def _add_map_entry(mapping: dict[str, list[dict[str, Any]]], key: str, item: dict[str, Any]) -> None:
@@ -408,46 +495,108 @@ def build_ch99_notes_index(
     """Compile live USITC `exportList` + Subchapter III U.S. Notes text into a compact, zero-hardcoding JSON index."""
     today = as_of or datetime.now(timezone.utc).date()
 
-    # Step 1: Index every 9903.* heading from official USITC exportList
+    # Step 1: Index every 9903.* heading from official USITC exportList (inheriting superior parent rows + footnotes)
     headings: dict[str, dict[str, Any]] = {}
     exact_hts8_rules: dict[str, list[dict[str, Any]]] = {}
     prefix_rules: dict[str, list[dict[str, Any]]] = {}
     active_exclusions: dict[str, list[dict[str, Any]]] = {}
     future_notices: dict[str, list[dict[str, Any]]] = {}
+    partial_subheading_caveats: dict[str, list[dict[str, Any]]] = {}
 
+    # Pre-scan Subchapter III U.S. Notes for explicit executive suspensions & sunset expirations
+    note_forced_status: dict[str, str] = {}
+    # Note 5: explicitly suspended legacy provisions (e.g. 9903.04.05-55, 9903.41.25, 9903.41.35-45)
+    n5_text = _slice_us_note(notes_text, 5, (6, 7, 13))
+    if n5_text and "suspended" in n5_text.lower():
+        for h_susp in _expand_9903_heading_refs(n5_text):
+            note_forced_status[h_susp] = "suspended"
+    # Note 14 (2009 tires sunset), Note 17 (washers expired), Note 18 (CSPV Sec.201 expired)
+    for exp_note_num, nxt_cands in ((14, (15, 16)), (17, (18, 19)), (18, (19, 20))):
+        nt = _slice_us_note(notes_text, exp_note_num, nxt_cands)
+        if not nt:
+            continue
+        n_st, _, _ = evaluate_ch99_temporal_status(nt[:1800], as_of=today)
+        if n_st in ("expired", "suspended"):
+            for h_exp in _expand_9903_heading_refs(nt[:1800]):
+                note_forced_status[h_exp] = n_st
+    # Note 2 compiler notes terminating/expiring IEEPA/Sec.122 headings (e.g., 9903.01.43-89, 9903.03.01-11)
+    n2_text = _slice_us_note(notes_text, 2, (3, 4, 5, 6))
+    if n2_text:
+        for cm in re.finditer(r"\[Compiler.{0,4}s\s+note:([^\]]+)\]", n2_text, re.IGNORECASE):
+            body = cm.group(1)
+            low_b = body.lower()
+            if "suspended" in low_b:
+                for h_s in _expand_9903_heading_refs(body):
+                    note_forced_status[h_s] = "suspended"
+            elif "terminated" in low_b or "expired" in low_b:
+                for h_e in _expand_9903_heading_refs(body):
+                    note_forced_status[h_e] = "expired"
+
+    superior_stack: list[tuple[int, str]] = []
     for row in export_items:
         if not isinstance(row, Mapping):
             continue
         htsno = str(row.get("htsno") or "").strip()
+        raw_indent = row.get("indent")
+        try:
+            indent = int(raw_indent) if raw_indent is not None and str(raw_indent).strip() != "" else 0
+        except (TypeError, ValueError):
+            indent = 0
+        desc = re.sub(r"<[^>]+>", " ", str(row.get("description") or "")).strip()
+        while superior_stack and superior_stack[-1][0] >= indent:
+            superior_stack.pop()
+        if not htsno:
+            if desc:
+                superior_stack.append((indent, desc))
+            continue
+
         digits = normalize_hts(htsno)
         if not digits.startswith("9903") or len(digits) < 8:
             continue
+        parent_descs = [p_desc for _, p_desc in superior_stack]
+        full_desc = " | ".join(parent_descs + [desc]) if parent_descs else desc
+        fn_list = row.get("footnotes") or []
+        fn_text = " ".join(
+            str(fn.get("value") or "").strip()
+            for fn in fn_list
+            if isinstance(fn, Mapping) and fn.get("value")
+        ).strip()
+
         gen_raw = str(row.get("general") or "").strip()
         spec_raw = str(row.get("special") or "").strip()
-        desc = re.sub(r"<[^>]+>", " ", str(row.get("description") or "")).strip()
         rate_det = parse_ch99_rate_details(gen_raw)
-        status, eff_from, eff_until = evaluate_ch99_temporal_status(desc, as_of=today)
+        spec_det = parse_ch99_rate_details(spec_raw)
+        status, eff_from, eff_until = evaluate_ch99_temporal_status(
+            f"{full_desc} {fn_text}".strip(),
+            as_of=today,
+        )
+        if htsno in note_forced_status and status == "active":
+            status = note_forced_status[htsno]
         has_surcharge = bool(
             (rate_det["ad_valorem_rate"] is not None and rate_det["ad_valorem_rate"] > 0)
             or rate_det["specific_duty_text"]
+        )
+        spec_has_surcharge = bool(
+            (spec_det["ad_valorem_rate"] is not None and spec_det["ad_valorem_rate"] > 0)
+            or spec_det["specific_duty_text"]
         )
         headings[htsno] = {
             "htsno": htsno,
             "hts_digits": digits,
             "general": gen_raw,
             "special": spec_raw,
-            "description": desc,
+            "description": full_desc,
             "status": status,
             "effective_from": eff_from,
             "effective_until": eff_until,
             "has_surcharge": has_surcharge,
         }
 
-        # Capture direct non-Ch.99 HTS citations in active surcharge descriptions (e.g., 9903.45.40-50, 9903.41.20)
-        if has_surcharge and status == "active":
-            # Strip leading "Except as provided in..." so excluded headings aren't misread
+        # Capture explicit scope HTS citations ("provided for in subheading ...") on active Note-backed / special-applicable surcharges
+        has_note_ref = bool(re.search(r"\bnote\s+\d+\b", full_desc, re.IGNORECASE))
+        if has_surcharge and status == "active" and (has_note_ref or spec_has_surcharge):
             body_desc = re.sub(r"^Except\s+(?:as\s+provided|for\s+products)[^,]+,", "", desc, flags=re.IGNORECASE)
-            direct_codes = _extract_non99_hts_codes(body_desc, allow_4_and_6=False)
+            direct_codes = _extract_direct_scope_codes(body_desc)
             for code in direct_codes:
                 code8 = code[:8]
                 _add_map_entry(
@@ -456,10 +605,10 @@ def build_ch99_notes_index(
                     {"htsno": htsno, "note_ref": "exportList_direct_scope"},
                 )
 
-    # Step 2: Parse U.S. Note 20 (Section 301 China Lists 1-4A + Active Exclusions 9903.88.69/70)
+    # Step 2: Parse U.S. Note 20 (Section 301 China Lists 1-4A + 9903.88.04 Partial List 3 + Active Exclusions 9903.88.69/70)
     n20_text = _slice_us_note(notes_text, 20, (21, 22, 30))
     if n20_text:
-        # Step 2A: Active Section 301 tariff list subdivisions ("(b) Heading 9903.88.01 applies to ...")
+        # Step 2A: Active Section 301 tariff list subdivisions ("(b) Heading 9903.88.01 applies to ..." & "(g) For the purposes of heading 9903.88.04...")
         n20_pat = re.compile(
             r"(?m)^\s*\(([a-z]{1,4})\)\s*"
             r"(?=(?:\(i\)\s*)?(?:Heading\s+9903\.88|For\s+the\s+purposes\s+of\s+heading\s+9903\.88|The\s+U\.S\.))"
@@ -491,6 +640,57 @@ def build_ch99_notes_index(
                         code[:8],
                         {"htsno": h_code, "note_ref": f"U.S. Note 20({sub})"},
                     )
+                continue
+
+            # Handle U.S. Note 20(g) partial-subheading list: "For the purposes of heading 9903.88.04, products of China..."
+            m_partial = re.search(r"For\s+the\s+purposes\s+of\s+heading\s+(9903\.88\.\d{2})\b", hdr, re.IGNORECASE)
+            if m_partial and re.search(r"are\s+the\s+following\s+products\s+of\s+China\s*:", sec[:1600], re.IGNORECASE):
+                h_code = m_partial.group(1)
+                h_meta = headings.get(h_code)
+                if not h_meta or not h_meta["has_surcharge"] or h_meta["status"] != "active":
+                    continue
+                m_body_start = re.search(r"are\s+the\s+following\s+products\s+of\s+China\s*:", sec, re.IGNORECASE)
+                m_body_end = re.search(r"Notwithstanding\s+U\.S\.\s+note\s+1", sec[m_body_start.end() :], re.IGNORECASE) if m_body_start else None
+                if not m_body_start:
+                    continue
+                part_body = sec[m_body_start.end() : (m_body_start.end() + m_body_end.start()) if m_body_end else len(sec)]
+                # Parse numbered clauses ("1. ... provided for in [subheading] 8517.62.00, except for ... 8517.62.0090;")
+                item_marks = list(re.finditer(r"(?m)^\s*\d+\.\s+", part_body))
+                for j, im in enumerate(item_marks):
+                    ist = im.start()
+                    ien = item_marks[j + 1].start() if (j + 1 < len(item_marks)) else len(part_body)
+                    clause = re.sub(r"\s+", " ", part_body[ist:ien]).strip()
+                    m_cov = re.search(
+                        r"provided\s+for\s+in\s+(?:\[?subheading\]?\s+)?(\d{4}\.\d{2}\.\d{2})\b",
+                        clause,
+                        re.IGNORECASE,
+                    )
+                    if not m_cov:
+                        continue
+                    cov8 = normalize_hts(m_cov.group(1))[:8]
+                    if cov8.startswith(("98", "99")):
+                        continue
+                    _add_map_entry(
+                        exact_hts8_rules,
+                        cov8,
+                        {"htsno": h_code, "note_ref": f"U.S. Note 20({sub})"},
+                    )
+                    m_exc = re.search(r"except\s+for\s+[^;]+", clause[m_cov.end() :], re.IGNORECASE)
+                    if m_exc:
+                        exc_stats = [
+                            normalize_hts(t)
+                            for t in re.findall(r"\b\d{4}\.\d{2}\.\d{4}\b", m_exc.group(0))
+                            if not normalize_hts(t).startswith(("98", "99"))
+                        ]
+                        if exc_stats:
+                            bucket = partial_subheading_caveats.setdefault(cov8, [])
+                            entry_c = {
+                                "htsno": h_code,
+                                "note_ref": f"U.S. Note 20({sub})",
+                                "excluded_stat10": sorted(set(exc_stats)),
+                            }
+                            if entry_c not in bucket:
+                                bucket.append(entry_c)
 
         # Step 2B: Active USTR Section 301 Exclusions — Note 20(vvv) -> 9903.88.69, Note 20(www) -> 9903.88.70
         # (Note: in USITC Chapter 99 PDF, (vvv)(i) and (www) can follow closing parens on the same line.)
@@ -641,9 +841,21 @@ def build_ch99_notes_index(
                         )
                     _add_map_entry(prefix_rules, code, rule)
 
-    # Step 5: Parse U.S. Note 38 (Medium/Heavy Vehicles & Parts 9903.74.*)
+    # Step 5: Parse U.S. Note 38 (Medium/Heavy Vehicles, Buses & Parts 9903.74.*)
     n38_text = _slice_us_note(notes_text, 38, (39, 40))
     if n38_text:
+        # 5A: Medium/heavy-duty vehicles (Note 38(b) -> 9903.74.01 +25%)
+        m38b = re.search(r"(?m)^\s*(?:\(b\)\s+)+The\s+rate\s+of\s+duty\s+set\s+forth\s+in\s+heading\s+9903\.74\.01", n38_text)
+        m38c = re.search(r"(?m)^\s*(?:\(c\)\s+)+Heading\s+9903\.74\.02", n38_text)
+        m38d = re.search(r"(?m)^\s*\(d\)\s+Heading\s+9903\.74\.03", n38_text)
+        if m38b and m38c and m38c.start() > m38b.start() and "9903.74.01" in headings and headings["9903.74.01"]["has_surcharge"]:
+            for code in _extract_non99_hts_codes(n38_text[m38b.start() : m38c.start()], allow_4_and_6=False):
+                _add_map_entry(exact_hts8_rules, code[:8], {"htsno": "9903.74.01", "note_ref": "U.S. Note 38(b)"})
+        # 5B: Buses (Note 38(c) -> 9903.74.02 +10%)
+        if m38c and m38d and m38d.start() > m38c.start() and "9903.74.02" in headings and headings["9903.74.02"]["has_surcharge"]:
+            for code in _extract_non99_hts_codes(n38_text[m38c.start() : m38d.start()], allow_4_and_6=False):
+                _add_map_entry(exact_hts8_rules, code[:8], {"htsno": "9903.74.02", "note_ref": "U.S. Note 38(c)"})
+        # 5C: Medium/heavy-duty vehicle parts (Note 38(i) -> 9903.74.08, conditional end-use)
         m38i = re.search(r"(?m)^\s*\(i\)\s+Subject\s+to", n38_text)
         m38j = re.search(r"(?m)^\s*\(j\)\s+Heading\s+9903\.74\.09", n38_text)
         if m38i and m38j and m38j.start() > m38i.start() and "9903.74.08" in headings and headings["9903.74.08"]["has_surcharge"]:
@@ -687,7 +899,7 @@ def build_ch99_notes_index(
                     },
                 )
 
-    # Step 7: Parse U.S. Note 37 (Softwood Timber & Wood Furniture Section 232 — 9903.76.*)
+    # Step 7: Parse U.S. Note 37 (Softwood Timber, Upholstered Wooden Furniture & Kitchen Cabinets Sec. 232 — 9903.76.*)
     n37_text = _slice_us_note(notes_text, 37, (38, 39))
     if n37_text:
         m37b = re.search(r"(?m)^\s*\(b\)\s+The\s+rates\s+of\s+duty\s+set\s+forth\s+in\s+heading\s+9903\.76\.01", n37_text)
@@ -695,8 +907,26 @@ def build_ch99_notes_index(
         if m37b and m37c and m37c.start() > m37b.start() and "9903.76.01" in headings:
             for code in _extract_non99_hts_codes(n37_text[m37b.start() : m37c.start()], allow_4_and_6=False):
                 _add_map_entry(exact_hts8_rules, code[:8], {"htsno": "9903.76.01", "note_ref": "U.S. Note 37(b)"})
+        # Country-specific wood furniture/cabinet caps (9903.76.20 UK +10%, 9903.76.21-24 JP/EU/KR/TW 15% cap)
+        n37_partner_caps = [
+            h
+            for h in ("9903.76.20", "9903.76.21", "9903.76.22", "9903.76.23", "9903.76.24")
+            if h in headings and headings[h]["has_surcharge"] and headings[h]["status"] == "active"
+        ]
+        m37d = re.search(r"(?m)^\s*(?:\(d\)\s+)+The\s+rates\s+of\s+duty\s+set\s+forth\s+in\s+headings\s+9903\.76\.02", n37_text)
+        m37e = re.search(r"(?m)^\s*\(e\)\s+Except\s+for\s+as\s+provided", n37_text)
+        if m37d and m37e and m37e.start() > m37d.start() and "9903.76.02" in headings and headings["9903.76.02"]["has_surcharge"]:
+            for code in _extract_non99_hts_codes(n37_text[m37d.start() : m37e.start()], allow_4_and_6=False):
+                for h_code in ["9903.76.02", *n37_partner_caps]:
+                    _add_map_entry(exact_hts8_rules, code[:8], {"htsno": h_code, "note_ref": "U.S. Note 37(d)"})
+        m37f = re.search(r"(?m)^\s*(?:\(f\)\s+)+Except\s+for\s+as\s+provided", n37_text)
+        m37g = re.search(r"(?m)^\s*\(g\)\s+Heading\s+9903\.76\.04", n37_text)
+        if m37f and m37g and m37g.start() > m37f.start() and "9903.76.03" in headings and headings["9903.76.03"]["has_surcharge"]:
+            for code in _extract_non99_hts_codes(n37_text[m37f.start() : m37g.start()], allow_4_and_6=False):
+                for h_code in ["9903.76.03", *n37_partner_caps]:
+                    _add_map_entry(exact_hts8_rules, code[:8], {"htsno": h_code, "note_ref": "U.S. Note 37(f)"})
 
-    # Step 8: Parse U.S. Note 16 (Steel/Aluminum/Copper Section 232 — 9903.82.02 + UK 9903.82.04)
+    # Step 8: Parse U.S. Note 16 (Steel/Aluminum/Copper Section 232 — 9903.82.02 + UK Al/Steel 9903.82.04)
     n16_text = _slice_us_note(notes_text, 16, (17, 18, 20))
     if n16_text and "9903.82.02" in headings and headings["9903.82.02"]["has_surcharge"]:
         m16c = re.search(r"(?m)^\s*\(c\)\s+Headings\s+9903\.82\.02", n16_text)
@@ -708,11 +938,13 @@ def build_ch99_notes_index(
             body_c = sec_c[m16i.start() :] if m16i else sec_c
             for code in _extract_non99_hts_codes(body_c, allow_4_and_6=True):
                 is_primary_metal = code.startswith(("72", "73", "74", "76"))
+                # Note 16(d) / 9903.82.04 UK 25% tariff covers ONLY aluminum and steel (72/73/76), NOT copper (74)
+                is_uk_al_steel = code.startswith(("72", "73", "76"))
                 target_map = prefix_rules if len(code) < 8 else exact_hts8_rules
                 key = code if len(code) < 8 else code[:8]
                 if is_primary_metal:
                     _add_map_entry(target_map, key, {"htsno": "9903.82.02", "note_ref": "U.S. Note 16(c)"})
-                    if "9903.82.04" in headings and headings["9903.82.04"]["has_surcharge"]:
+                    if is_uk_al_steel and "9903.82.04" in headings and headings["9903.82.04"]["has_surcharge"]:
                         _add_map_entry(target_map, key, {"htsno": "9903.82.04", "note_ref": "U.S. Note 16(d)"})
                 else:
                     _add_map_entry(
@@ -742,10 +974,14 @@ def build_ch99_notes_index(
         "active": False,
         "country_headings": [],
         "exempt_hts8": [],
+        "particular_exempt_hts8": [],
         "civil_aircraft_exempt_hts8": [],
         "pharma_exempt_hts8": [],
+        "country_exempt_hts8": {},
         "usmca_ca_exempt": False,
         "usmca_mx_exempt": False,
+        "usmca_ca_heading": "9903.05.29",
+        "usmca_mx_heading": "9903.05.55",
     }
     n52_text = _slice_us_note(notes_text, 52, (53, 54, 55))
     n52_country_list = [
@@ -765,14 +1001,68 @@ def build_ch99_notes_index(
         m52d = re.search(r"(?m)^\s*\(d\)\s+As\s+provided\s+in\s+heading\s+9903\.05\.88", n52_text)
         m52e = re.search(r"(?m)^\s*\(e\)\s+As\s+provided\s+in\s+heading\s+9903\.05\.89", n52_text)
         m52f = re.search(r"(?m)^\s*\(f\)\s+As\s+provided\s+in\s+heading\s+9903\.05\.90", n52_text)
+        m52g = re.search(r"(?m)^\s*\(g\)\s+As\s+provided\s+in\s+heading\s+9903\.05\.93", n52_text)
+        m52h = re.search(r"(?m)^\s*\(h\)\s+As\s+provided\s+in\s+heading\s+9903\.05\.94", n52_text)
+        m52j = re.search(r"(?m)^\s*\(j\)\s*", n52_text)
+        m52k = re.search(r"(?m)^\s*\(k\)\s+As\s+provided", n52_text)
         if m52b and m52c and m52c.start() > m52b.start():
             note52_index["exempt_hts8"] = sorted({c[:8] for c in _extract_non99_hts_codes(n52_text[m52b.start() : m52c.start()])})
+        if m52c and m52d and m52d.start() > m52c.start():
+            note52_index["particular_exempt_hts8"] = sorted({c[:8] for c in _extract_non99_hts_codes(n52_text[m52c.start() : m52d.start()])})
         if m52d and m52e and m52e.start() > m52d.start():
             note52_index["civil_aircraft_exempt_hts8"] = sorted({c[:8] for c in _extract_non99_hts_codes(n52_text[m52d.start() : m52e.start()])})
         if m52e and m52f and m52f.start() > m52e.start():
             note52_index["pharma_exempt_hts8"] = sorted({c[:8] for c in _extract_non99_hts_codes(n52_text[m52e.start() : m52f.start()])})
-        note52_index["usmca_ca_exempt"] = "9903.05.93" in n52_text and "United States-Mexico-Canada Agreement" in n52_text
-        note52_index["usmca_mx_exempt"] = "9903.05.94" in n52_text and "United States-Mexico-Canada Agreement" in n52_text
+        if m52g:
+            g_win = n52_text[m52g.start() : m52g.start() + 360]
+            note52_index["usmca_ca_exempt"] = "United States-Mexico-Canada Agreement" in g_win
+            m_ca_h = re.search(r"imposed\s+by\s+heading\s+(9903\.05\.\d{2})", g_win, re.IGNORECASE)
+            if m_ca_h:
+                note52_index["usmca_ca_heading"] = m_ca_h.group(1)
+        else:
+            note52_index["usmca_ca_exempt"] = "9903.05.93" in n52_text and "United States-Mexico-Canada Agreement" in n52_text
+        if m52h:
+            h_win = n52_text[m52h.start() : m52h.start() + 360]
+            note52_index["usmca_mx_exempt"] = "United States-Mexico-Canada Agreement" in h_win
+            m_mx_h = re.search(r"imposed\s+by\s+heading\s+(9903\.05\.\d{2})", h_win, re.IGNORECASE)
+            if m_mx_h:
+                note52_index["usmca_mx_heading"] = m_mx_h.group(1)
+        else:
+            note52_index["usmca_mx_exempt"] = "9903.05.94" in n52_text and "United States-Mexico-Canada Agreement" in n52_text
+
+        # Note 52(j): country-specific HTS exemption tables (e.g. 9903.05.96 UK, 9903.05.97 EU, 9903.05.98 CH, 9903.05.99 MY)
+        if m52j:
+            sec_j = n52_text[m52j.start() : m52k.start() if (m52k and m52k.start() > m52j.start()) else len(n52_text)]
+            j_hdr_re = re.compile(
+                r"As\s+provided\s+in\s+heading\s+(9903\.0[56]\.\d{2}),\s+the\s+dut(?:y|ies)\s+imposed\s+by\s+"
+                r"headings?\s+(9903\.05\.\d{2}(?:\s*[±–-]\s*(?:9903\.05\.)?\d{2})?)\s+shall\s+not\s+apply\s+to\s+articles",
+                re.IGNORECASE,
+            )
+            j_marks = list(j_hdr_re.finditer(sec_j))
+            ctry_ex_map: dict[str, set[str]] = {}
+            for ji, jm in enumerate(j_marks):
+                jst = jm.end()
+                jen = j_marks[ji + 1].start() if (ji + 1 < len(j_marks)) else len(sec_j)
+                j_body = sec_j[jst:jen]
+                # Skip FTA-conditional lists (e.g. CAFTA-DR textile claim required) or narrow descriptive items
+                if "for which entry is claimed under" in j_body[:260].lower():
+                    continue
+                target_hs = _expand_9903_heading_refs(jm.group(2))
+                codes_j = {c[:8] for c in _extract_non99_hts_codes(j_body, allow_4_and_6=False)}
+                if codes_j:
+                    for th in target_hs:
+                        ctry_ex_map.setdefault(th, set()).update(codes_j)
+            note52_index["country_exempt_hts8"] = {k: sorted(v) for k, v in sorted(ctry_ex_map.items())}
+
+    # Step 10B: Parse U.S. Note 50 (Active 2026 Section 301 Brazil +25% — 9903.05.01 with 9903.05.03 exemptions)
+    note50_index: dict[str, Any] = {"active": False, "heading": "9903.05.01", "exempt_hts8": []}
+    n50_text = _slice_us_note(notes_text, 50, (51, 52))
+    if n50_text and "9903.05.01" in headings and headings["9903.05.01"]["has_surcharge"] and headings["9903.05.01"]["status"] == "active":
+        note50_index["active"] = True
+        m50_ii = re.search(r"As\s+provided\s+in\s+heading\s+9903\.05\.03", n50_text, re.IGNORECASE)
+        m50_iii = re.search(r"As\s+provided\s+in\s+heading\s+9903\.05\.04", n50_text, re.IGNORECASE)
+        if m50_ii and m50_iii and m50_iii.start() > m50_ii.start():
+            note50_index["exempt_hts8"] = sorted({c[:8] for c in _extract_non99_hts_codes(n50_text[m50_ii.start() : m50_iii.start()])})
 
     return {
         "schema_version": INDEX_SCHEMA_VERSION,
@@ -786,15 +1076,19 @@ def build_ch99_notes_index(
         "exact_hts8_rules": exact_hts8_rules,
         "prefix_rules": prefix_rules,
         "active_exclusions": active_exclusions,
+        "partial_subheading_caveats": partial_subheading_caveats,
         "future_notices": future_notices,
+        "note50": note50_index,
         "note52": note52_index,
         "stats": {
             "total_9903_headings": len(headings),
             "indexed_exact_hts8": len(exact_hts8_rules),
             "indexed_prefix_rules": len(prefix_rules),
             "indexed_active_exclusion_hts8": len(active_exclusions),
+            "indexed_partial_caveat_hts8": len(partial_subheading_caveats),
             "note52_country_headings": len(note52_index["country_headings"]),
             "note52_exempt_hts8": len(note52_index["exempt_hts8"]),
+            "note52_country_exempt_headings": len(note52_index["country_exempt_hts8"]),
         },
     }
 
@@ -975,11 +1269,14 @@ def lookup_ch99_from_index(
         if (
             not cond
             and classified.get("is_surcharge")
-            and classified.get("stacking_group") in ("SECTION_232", "SECTION_201_NOTE42")
+            and classified.get("stacking_group") == "SECTION_232"
+            and classified.get("country_scope") == "GLOBAL"
         ):
             has_active_sec232_or_note42 = True
 
-    # 3) U.S. Note 52 (Active 2026 Section 301 Multi-Economy Tariffs 9903.05.20-84)
+    want_hubs = {str(x).strip().upper() for x in candidate_hubs if str(x).strip()} | {"CN"}
+
+    # 3) U.S. Note 52 (Active 2026 Section 301 Multi-Economy Forced-Labor Tariffs 9903.05.20-84)
     n52 = index.get("note52") or {}
     if n52.get("active"):
         exempt_set = set(n52.get("exempt_hts8") or ())
@@ -989,18 +1286,20 @@ def lookup_ch99_from_index(
             )
         elif has_active_sec232_or_note42:
             exclusion_notices.append(
-                "9903.05.90 (U.S. Note 52(f)): Product subject to Sec. 232 / Note 42 tariff is exempt from stacking Note 52 country tariffs."
+                "9903.05.90 (U.S. Note 52(f)): Product subject to Sec. 232 tariff is exempt from stacking Note 52 country tariffs."
             )
         else:
-            want_hubs = {str(x).strip().upper() for x in candidate_hubs if str(x).strip()} | {"CN"}
+            ca_hdg = str(n52.get("usmca_ca_heading") or "9903.05.29")
+            mx_hdg = str(n52.get("usmca_mx_heading") or "9903.05.55")
+            ctry_ex_by_hdg: Mapping[str, Any] = n52.get("country_exempt_hts8") or {}
             for h_code in n52.get("country_headings") or ():
                 meta = headings.get(h_code)
                 if not isinstance(meta, Mapping):
                     continue
                 exempt_ctrys: list[str] = []
-                if h_code == "9903.05.29" and n52.get("usmca_ca_exempt"):
+                if h_code == ca_hdg and n52.get("usmca_ca_exempt"):
                     exempt_ctrys = ["CA"]
-                elif h_code == "9903.05.55" and n52.get("usmca_mx_exempt"):
+                elif h_code == mx_hdg and n52.get("usmca_mx_exempt"):
                     exempt_ctrys = ["MX"]
                 classified = classify_ch99_entry(
                     h_code,
@@ -1017,6 +1316,11 @@ def lookup_ch99_from_index(
                 # Keep Note 52 entries relevant to requested hubs (avoid bloating payload with 65 minor jurisdictions)
                 if not (scoped & want_hubs) and not (want_hubs & EU27_ISO2 and scoped & EU27_ISO2):
                     continue
+                if p8 in set(ctry_ex_by_hdg.get(h_code) or ()):
+                    exclusion_notices.append(
+                        f"U.S. Note 52(j): Subheading {p8} is exempt from {h_code} country tariff."
+                    )
+                    continue
                 if (h_code, False) not in seen_row_keys:
                     seen_row_keys.add((h_code, False))
                     ch99_rows.append(classified)
@@ -1024,9 +1328,42 @@ def lookup_ch99_from_index(
                 conditional_notices.append(
                     "U.S. Note 52(g)-(h) (9903.05.93 / 9903.05.94): USMCA-originating Canada/Mexico goods are exempt from Note 52 (+10% applies only if non-USMCA)."
                 )
+            if p8 in set(n52.get("particular_exempt_hts8") or ()):
+                conditional_notices.append(
+                    f"9903.05.87 (U.S. Note 52(c)): Narrow product-specific exemptions exist under {p8} (e.g. specified religious/agricultural items)."
+                )
             if p8 in set(n52.get("civil_aircraft_exempt_hts8") or ()):
                 conditional_notices.append(
                     f"9903.05.88 (U.S. Note 52(d)): Civil aircraft end-use imports under {p8} are exempt from Note 52 country tariffs."
+                )
+            if p8 in set(n52.get("pharma_exempt_hts8") or ()):
+                conditional_notices.append(
+                    f"9903.05.89 (U.S. Note 52(e)): Pharmaceutical-application imports under {p8} are exempt from Note 52 country tariffs."
+                )
+
+    # 3B) U.S. Note 50 (Active 2026 Section 301 Brazil +25% — 9903.05.01) when BR is requested
+    n50 = index.get("note50") or {}
+    if n50.get("active") and "BR" in want_hubs and not has_active_sec232_or_note42:
+        br_h = str(n50.get("heading") or "9903.05.01")
+        if p8 in set(n50.get("exempt_hts8") or ()):
+            exclusion_notices.append(
+                f"9903.05.03 (U.S. Note 50(a)(ii)): Subheading {p8} is exempt from Brazil Section 301 tariff ({br_h})."
+            )
+        else:
+            meta_br = headings.get(br_h)
+            if isinstance(meta_br, Mapping) and (br_h, False) not in seen_row_keys:
+                seen_row_keys.add((br_h, False))
+                ch99_rows.append(
+                    classify_ch99_entry(
+                        br_h,
+                        str(meta_br.get("description") or ""),
+                        meta_br.get("general"),
+                        meta_br.get("special") or "",
+                        primary_hts8=p8,
+                        note_ref="U.S. Note 50(a)",
+                        effective_status=str(meta_br.get("status") or "active"),
+                        matches_primary_override=True,
+                    )
                 )
 
     # 4) Active USTR Section 301 Exclusions (Note 20(vvv)/(www) -> 9903.88.69 / 9903.88.70)
@@ -1035,6 +1372,13 @@ def lookup_ch99_from_index(
         tail = f" — {ex_snip[:90]}" if ex_snip else ""
         exclusion_notices.append(
             f"{ex['htsno']} ({ex['note_ref']}, through {ex['effective_until']}): narrow product exclusion for stat {ex['stat10']}{tail}"
+        )
+
+    # 4B) Partial-subheading carve-outs (e.g. U.S. Note 20(g) / 9903.88.04 statistical exclusions like 8517.62.0090)
+    for pc in (index.get("partial_subheading_caveats") or {}).get(p8) or ():
+        stats_str = ", ".join(pc.get("excluded_stat10") or ())
+        conditional_notices.append(
+            f"{pc['htsno']} ({pc['note_ref']}): partial-subheading scope — statistical reporting number(s) {stats_str} excluded from {pc['htsno']}."
         )
 
     # 5) Upcoming Future-Effective Statutory Notices (e.g. Jan 10, 2027 Note 31 headings)

@@ -273,7 +273,7 @@ def serve_stdio_mcp() -> int:
                 "result": {
                     "protocolVersion": "2024-11-05",
                     "capabilities": {"tools": {}},
-                    "serverInfo": {"name": "sovereign-tariff-fleet", "version": "2.1.0"},
+                    "serverInfo": {"name": "sovereign-tariff-fleet", "version": "2.1.1"},
                     "instructions": MCP_INSTRUCTIONS,
                 },
             }

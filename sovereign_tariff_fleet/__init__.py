@@ -1,4 +1,4 @@
-"""Sovereign Tariff, Drawback & Cross-Border Procurement Arbitrage Fleet (v2.1.0)."""
+"""Sovereign Tariff, Drawback & Cross-Border Procurement Arbitrage Fleet (v2.1.1)."""
 
 from .models import (
     TAA_DESIGNATED_ISO2,
@@ -25,7 +25,7 @@ from .z3_core import (
     solve_taa_rfi_arbitrage,
 )
 
-__version__ = "2.1.0"
+__version__ = "2.1.1"
 
 __all__ = [
     "BOMComponent",
