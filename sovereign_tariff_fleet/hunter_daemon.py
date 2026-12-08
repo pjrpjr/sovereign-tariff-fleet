@@ -151,6 +151,7 @@ def main() -> int:
         port=args.port,
         state_dir=sdir,
         public_url=args.public_url,
+        warm_cache=True,
     )
     threading.Thread(target=srv.serve_forever, daemon=True).start()
 

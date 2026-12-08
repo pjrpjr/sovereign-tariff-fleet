@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from datetime import datetime, timezone
 from fractions import Fraction
@@ -51,6 +52,7 @@ CLEARING_OFFERS: dict[str, dict[str, Any]] = {
         "rail": LIVE_CLEARING_OFFERS["x402_cards"]["z3_tariff_drawback_inverter"]["rail"],
         "price_usd": LIVE_CLEARING_OFFERS["x402_cards"]["z3_tariff_drawback_inverter"]["catalog_price_usd"],
         "pay_to": BASE_USDC_PAY_TO,
+        "asset_contract": BASE_USDC_CONTRACT,
         "url": BAZAAR_Z3_INVERTER_URL,
         "x402_mcp_url": LIVE_CLEARING_OFFERS["x402_cards"]["z3_tariff_drawback_inverter"]["x402_mcp_url"],
     },
@@ -59,6 +61,7 @@ CLEARING_OFFERS: dict[str, dict[str, Any]] = {
         "rail": LIVE_CLEARING_OFFERS["x402_cards"]["rfi_taa_arbitrage_fleet"]["rail"],
         "price_usd": LIVE_CLEARING_OFFERS["x402_cards"]["rfi_taa_arbitrage_fleet"]["catalog_price_usd"],
         "pay_to": BASE_USDC_PAY_TO,
+        "asset_contract": BASE_USDC_CONTRACT,
         "url": BAZAAR_RFI_ARBITRAGE_URL,
         "x402_mcp_url": LIVE_CLEARING_OFFERS["x402_cards"]["rfi_taa_arbitrage_fleet"]["x402_mcp_url"],
     },
@@ -122,17 +125,25 @@ def run_live_tariff_xray(
     landed_unit_cost_usd: Fraction | None = None,
     annual_imported_cogs_usd: Fraction | None = None,
     compose_bazaar: bool = False,
+    timeout: float = 10.0,
 ) -> dict[str, Any]:
     """Execute uncastrated live 4-stage X-Ray across official US/EU feeds & real Z3 solver (ZERO synthetic fallbacks)."""
     hubs_for_lookup = tuple(
         dict.fromkeys([proposed_origin_iso2.strip().upper() or "MX", "CN", "MX", "CA", "SG", "KR", "PL", "VN", "GB", "JP", "TW"])
     )
-    hts_res = fetch_usitc_hts(hts_or_keyword, limit=12, candidate_hubs=hubs_for_lookup)
-    sec_301 = fetch_sec_edgar_tariff_filers(sec_query, limit=6, enrich_xbrl=True)
-    sec_drawback = fetch_sec_edgar_tariff_filers('"duty drawback" "customs"', forms="10-K", limit=5, enrich_xbrl=True)
-    sam_res = fetch_sam_gov_rfi_opportunities(sam_query, notice_types="r,p,o", size=6, enrich_details=True)
-    ted_res = fetch_eu_ted_tenders(limit=4)
-    fedreg_301 = fetch_federal_register('"Section 301" tariff', per_page=6)
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        f_hts = pool.submit(fetch_usitc_hts, hts_or_keyword, limit=12, candidate_hubs=hubs_for_lookup, timeout=timeout)
+        f_sec301 = pool.submit(fetch_sec_edgar_tariff_filers, sec_query, limit=6, enrich_xbrl=True, timeout=timeout)
+        f_secdb = pool.submit(fetch_sec_edgar_tariff_filers, '"duty drawback" "customs"', forms="10-K", limit=5, enrich_xbrl=True, timeout=timeout)
+        f_sam = pool.submit(fetch_sam_gov_rfi_opportunities, sam_query, notice_types="r,p,o", size=6, enrich_details=True, timeout=timeout)
+        f_ted = pool.submit(fetch_eu_ted_tenders, limit=4, timeout=timeout)
+        f_fedreg = pool.submit(fetch_federal_register, '"Section 301" tariff', per_page=6, timeout=timeout)
+        hts_res = f_hts.result()
+        sec_301 = f_sec301.result()
+        sec_drawback = f_secdb.result()
+        sam_res = f_sam.result()
+        ted_res = f_ted.result()
+        fedreg_301 = f_fedreg.result()
 
     schedule: USITCRateSchedule | None = (
         hts_res.get("schedule") if isinstance(hts_res.get("schedule"), USITCRateSchedule) else None

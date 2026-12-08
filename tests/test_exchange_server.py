@@ -27,6 +27,7 @@ def _http_req(
     *,
     method: str = "GET",
     payload: dict | None = None,
+    timeout: float = 15.0,
 ) -> tuple[int, dict[str, str], dict]:
     data = json.dumps(payload).encode("utf-8") if payload is not None else None
     headers = {"Accept": "application/json"}
@@ -34,7 +35,7 @@ def _http_req(
         headers["Content-Type"] = "application/json"
     req = urllib.request.Request(f"{base_url}{path}", data=data, headers=headers, method=method)
     try:
-        with urllib.request.urlopen(req, timeout=15) as resp:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
             raw = resp.read().decode("utf-8")
             hdrs = {k.lower(): v for k, v in resp.headers.items()}
             return resp.status, hdrs, json.loads(raw) if raw.strip() else {}
@@ -316,14 +317,106 @@ class TestExchangeServerV3(unittest.TestCase):
         for bad in ("cdn.tailwindcss", "unpkg.com", "jsdelivr", "sslip.io", "/Users/", "prod_Tg3mwBcmtAL6Rh5WNZVlA"):
             self.assertNotIn(bad, html)
 
+    def test_string_false_booleans_and_strict_int_bounds_validation(self) -> None:
+        # 1. String "false" on commit must NOT commit live orderbook lots
+        _http_req(
+            self.base_url,
+            "/api/exchange/lots",
+            method="POST",
+            payload={
+                "side": "import",
+                "entry_id": "IMP-BOOL-01",
+                "importer_ref": "Alpha LLC",
+                "hts_code": "8507.60.00",
+                "import_date": "2024-06-01",
+                "available_qty": 50,
+                "mfn_paid_usd": 170.0,
+                "sec301_paid_usd": 1250.0,
+                "unused_verified": True,
+                "possession_verified": True,
+            },
+        )
+        _http_req(
+            self.base_url,
+            "/api/exchange/lots",
+            method="POST",
+            payload={
+                "side": "export",
+                "export_id": "EXP-BOOL-01",
+                "exporter_ref": "Beta Export",
+                "hts_code": "8507.60.00",
+                "export_date": "2026-05-01",
+                "destination_iso2": "DE",
+                "qty": 50,
+                "hypothetical_unit_duty_usd": 28.4,
+                "unused_verified": True,
+                "possession_verified": True,
+                "waiver_19cfr_190_82_signed": True,
+            },
+        )
+        code, _, mres = _http_req(
+            self.base_url,
+            "/api/exchange/match",
+            method="POST",
+            payload={"hts8": "85076000", "commit": "false"},
+        )
+        self.assertEqual(code, 200)
+        self.assertFalse(mres["committed"])
+        _, _, book = _http_req(self.base_url, "/api/exchange/orderbook?hts=85076000")
+        self.assertEqual(book["open_import_lots_count"], 1)
+
+        # 2. String "false" on dispatch_email must NOT attempt live email dispatch
+        code, _, clr = _http_req(
+            self.base_url,
+            "/api/clearing/intake",
+            method="POST",
+            payload={
+                "intake_type": "broker_drawback_referral",
+                "counterparty_name": "No-Send Test Broker",
+                "counterparty_email": "test@example.com",
+                "dispatch_email": "false",
+            },
+        )
+        self.assertEqual(code, 200)
+        self.assertFalse(clr["email_dispatch"]["requested"])
+        self.assertEqual(clr["email_dispatch"]["status"], "not_requested")
+
+        # 3. Reject bool / negative / out-of-range integers with HTTP 400
+        for path, bad_body in (
+            ("/api/govcon/rfi-draft", {"notice_id": "X", "estimated_quantity": True}),
+            ("/api/govcon/rfi-draft", {"notice_id": "X", "estimated_quantity": -5}),
+            ("/api/govcon/rfi-draft", {"notice_id": "X", "prime_pass_through_fee_bps": 5000}),
+            ("/api/ftz/inverted-tariff", {"finished_hts": "8708.29.15", "component_hts_list": ["8507.60.00"], "annual_units": True}),
+            ("/api/ftz/inverted-tariff", {"finished_hts": "8708.29.15", "component_hts_list": ["8507.60.00"], "annual_units": -10}),
+            ("/api/ftz/auctions", {"cohort_name": "C", "finished_hts": "8708.29.15", "aggregated_annual_units": True}),
+        ):
+            bcode, _, bdata = _http_req(self.base_url, path, method="POST", payload=bad_body)
+            self.assertEqual(bcode, 400, f"Expected 400 for {path} {bad_body}, got {bcode}: {bdata}")
+
+        # 4. Reject bool / negative / >5000 bps on /api/ftz/bids
+        _, _, rfp = _http_req(
+            self.base_url,
+            "/api/ftz/auctions",
+            method="POST",
+            payload={"cohort_name": "Bounds Cohort", "finished_hts": "8708.29.15"},
+        )
+        rfp_id = rfp["rfp"]["rfp_id"]
+        for bad_bid in (
+            {"rfp_id": rfp_id, "bidder_name": "B1", "jurisdiction_iso2": "US_FTZ", "committed_quota_units": True},
+            {"rfp_id": rfp_id, "bidder_name": "B1", "jurisdiction_iso2": "US_FTZ", "committed_quota_units": -1},
+            {"rfp_id": rfp_id, "bidder_name": "B1", "jurisdiction_iso2": "US_FTZ", "corridor_equity_or_rebate_bps": 5001},
+        ):
+            bcode, _, bdata = _http_req(self.base_url, "/api/ftz/bids", method="POST", payload=bad_bid)
+            self.assertEqual(bcode, 400, f"Expected 400 for bid {bad_bid}, got {bcode}: {bdata}")
+
     @unittest.skipUnless(os.environ.get("LIVE_TARIFF_TESTS") == "1", "Set LIVE_TARIFF_TESTS=1 for live .gov HTTP probe")
     def test_live_xray_and_ftz_zones_over_http(self) -> None:
-        code, _, x1 = _http_req(self.base_url, "/api/xray?hts=8507.60")
+        code, _, x1 = _http_req(self.base_url, "/api/xray?hts=8507.60", timeout=45.0)
         self.assertEqual(code, 200)
         self.assertTrue(x1["ok"])
         self.assertEqual(x1["resolved_hts8"], "85076000")
 
-        code, _, zones = _http_req(self.base_url, "/api/ftz/zones?state=TX&limit=20")
+        code, _, zones = _http_req(self.base_url, "/api/ftz/zones?state=TX&limit=20", timeout=45.0)
         self.assertEqual(code, 200)
         self.assertTrue(zones["ok"])
         self.assertGreater(len(zones.get("zones") or []), 5)

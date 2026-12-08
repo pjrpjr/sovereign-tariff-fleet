@@ -73,7 +73,9 @@ DEFAULT_STATE_DIR = Path.home() / ".sovereign-tariff-fleet"
 DEFAULT_BIND_HOST = "0.0.0.0"
 DEFAULT_BIND_PORT = 18896
 MAX_BODY_BYTES = 1_048_576
-DEFAULT_CACHE_TTL_SEC = 300.0
+DEFAULT_FRESH_TTL_SEC = 1200.0
+DEFAULT_STALE_TTL_SEC = 86400.0
+UPSTREAM_HTTP_TIMEOUT_SEC = 8.0
 
 
 def _utc_now() -> str:
@@ -81,12 +83,50 @@ def _utc_now() -> str:
 
 
 class _TTLCache:
-    """Thread-safe bounded TTL cache to protect upstream .gov APIs from burst traffic."""
+    """Thread-safe bounded stale-while-revalidate cache protecting .gov feeds & public HTTPS latency."""
 
     def __init__(self, max_entries: int = 128) -> None:
         self._max_entries = max(8, int(max_entries))
         self._lock = threading.Lock()
-        self._store: dict[str, tuple[float, Any]] = {}
+        # key -> (fresh_until_mono, stale_until_mono, value)
+        self._store: dict[str, tuple[float, float, Any]] = {}
+        self._refreshing: set[str] = set()
+
+    def _put(self, key: str, val: Any, fresh_ttl_sec: float, stale_ttl_sec: float) -> None:
+        should_cache = not (isinstance(val, dict) and val.get("ok") is False)
+        if not should_cache or fresh_ttl_sec <= 0:
+            return
+        now = time.monotonic()
+        stale_span = max(fresh_ttl_sec, float(stale_ttl_sec))
+        with self._lock:
+            if len(self._store) >= self._max_entries and key not in self._store:
+                oldest_key = min(self._store.items(), key=lambda kv: kv[1][0])[0]
+                self._store.pop(oldest_key, None)
+            self._store[key] = (now + fresh_ttl_sec, now + stale_span, val)
+
+    def _spawn_refresh(
+        self,
+        key: str,
+        fresh_ttl_sec: float,
+        stale_ttl_sec: float,
+        fn: Callable[[], Any],
+    ) -> None:
+        with self._lock:
+            if key in self._refreshing:
+                return
+            self._refreshing.add(key)
+
+        def _worker() -> None:
+            try:
+                val = fn()
+                self._put(key, val, fresh_ttl_sec, stale_ttl_sec)
+            except Exception:
+                pass
+            finally:
+                with self._lock:
+                    self._refreshing.discard(key)
+
+        threading.Thread(target=_worker, daemon=True).start()
 
     def get_or_compute(
         self,
@@ -95,26 +135,27 @@ class _TTLCache:
         fn: Callable[[], Any],
         *,
         bypass: bool = False,
+        stale_ttl_sec: float = DEFAULT_STALE_TTL_SEC,
     ) -> Any:
         now = time.monotonic()
         if not bypass and ttl_sec > 0:
             with self._lock:
                 entry = self._store.get(key)
-                if entry is not None and entry[0] > now:
-                    return entry[1]
+            if entry is not None:
+                fresh_until, stale_until, cached_val = entry
+                if now < fresh_until:
+                    return cached_val
+                if now < stale_until:
+                    self._spawn_refresh(key, ttl_sec, stale_ttl_sec, fn)
+                    return cached_val
         val = fn()
-        should_cache = not (isinstance(val, dict) and val.get("ok") is False)
-        if should_cache and ttl_sec > 0:
-            with self._lock:
-                if len(self._store) >= self._max_entries:
-                    oldest_key = min(self._store.items(), key=lambda kv: kv[1][0])[0]
-                    self._store.pop(oldest_key, None)
-                self._store[key] = (now + ttl_sec, val)
+        self._put(key, val, ttl_sec, stale_ttl_sec)
         return val
 
     def clear(self) -> None:
         with self._lock:
             self._store.clear()
+            self._refreshing.clear()
 
 
 def _parse_bool_flag(raw: Any, default: bool = False) -> bool:
@@ -122,20 +163,53 @@ def _parse_bool_flag(raw: Any, default: bool = False) -> bool:
         return default
     if isinstance(raw, bool):
         return raw
+    if isinstance(raw, int):
+        if raw in (0, 1):
+            return bool(raw)
+        raise ValueError(f"invalid boolean integer: {raw!r}")
     s = str(raw).strip().lower()
     if s in ("1", "true", "yes", "y", "on"):
         return True
-    if s in ("0", "false", "no", "n", "off"):
+    if s in ("0", "false", "no", "n", "off", ""):
         return False
-    return default
+    raise ValueError(f"invalid boolean value: {raw!r}")
 
 
 def _parse_int_bounded(raw: Any, default: int, lo: int, hi: int) -> int:
+    if raw is None or (isinstance(raw, str) and not raw.strip()):
+        return default
+    if isinstance(raw, bool):
+        raise ValueError("boolean is not a valid integer parameter")
     try:
         val = int(raw)
-    except (TypeError, ValueError):
-        return default
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"invalid integer parameter: {raw!r}") from exc
     return max(lo, min(hi, val))
+
+
+def _parse_strict_int(
+    raw: Any,
+    field_name: str,
+    *,
+    default: int | None = None,
+    lo: int | None = None,
+    hi: int | None = None,
+) -> int | None:
+    if raw is None or (isinstance(raw, str) and not raw.strip()):
+        return default
+    if isinstance(raw, bool):
+        raise ValueError(f"{field_name} must not be boolean")
+    if isinstance(raw, float) and not raw.is_integer():
+        raise ValueError(f"{field_name} must be an integer")
+    try:
+        val = int(raw)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"{field_name} must be an integer") from exc
+    if lo is not None and val < lo:
+        raise ValueError(f"{field_name} must be >= {lo}, got {val}")
+    if hi is not None and val > hi:
+        raise ValueError(f"{field_name} must be <= {hi}, got {val}")
+    return val
 
 
 def _normalize_lot_payload(body: dict[str, Any]) -> dict[str, Any]:
@@ -165,6 +239,98 @@ def _normalize_clearing_payload(body: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
+def warm_exchange_cache(cache: _TTLCache, state_dir: Path) -> None:
+    """Background warmer pre-populating hot 4-blade GET routes so public HTTPS stays fast without 504s."""
+    sdir = Path(state_dir).expanduser().resolve()
+    sdir.mkdir(parents=True, exist_ok=True)
+    jobs: list[tuple[str, float, Callable[[], Any]]] = [
+        (
+            "ftz_zones:::265",
+            1800.0,
+            lambda: fetch_us_ftz_grantee_directory(limit=265, cache_dir=sdir / "ftz_cache", timeout=15.0),
+        ),
+        (
+            "ftz_zones:TX::265",
+            1800.0,
+            lambda: fetch_us_ftz_grantee_directory(state="TX", limit=265, cache_dir=sdir / "ftz_cache", timeout=15.0),
+        ),
+        (
+            "xray:8507.60:MX:inverter OR converter OR sensor OR router",
+            DEFAULT_FRESH_TTL_SEC,
+            lambda: run_live_tariff_xray(
+                hts_or_keyword="8507.60",
+                sam_query="inverter OR converter OR sensor OR router",
+                proposed_origin_iso2="MX",
+                timeout=UPSTREAM_HTTP_TIMEOUT_SEC,
+            ),
+        ),
+        (
+            "xray:8541.43:MX:inverter OR converter OR sensor OR router",
+            DEFAULT_FRESH_TTL_SEC,
+            lambda: run_live_tariff_xray(
+                hts_or_keyword="8541.43",
+                sam_query="inverter OR converter OR sensor OR router",
+                proposed_origin_iso2="MX",
+                timeout=UPSTREAM_HTTP_TIMEOUT_SEC,
+            ),
+        ),
+        (
+            "liq:8507.60:",
+            DEFAULT_FRESH_TTL_SEC,
+            lambda: fetch_hts_bilateral_liquidity("8507.60", include_usitc=True, timeout=12.0),
+        ),
+        (
+            "liq:8541.43:",
+            DEFAULT_FRESH_TTL_SEC,
+            lambda: fetch_hts_bilateral_liquidity("8541.43", include_usitc=True, timeout=12.0),
+        ),
+        (
+            "sec_lb:30:25:6",
+            1800.0,
+            lambda: scan_sec_drawback_leaderboard(limit=30, enrich_xbrl_count=25, fetch_excerpts_count=6, timeout=12.0),
+        ),
+        (
+            "govcon:inverter OR battery OR sensor:MX:3:False",
+            DEFAULT_FRESH_TTL_SEC,
+            lambda: run_govcon_rfi_capture_pipeline(
+                query="inverter OR battery OR sensor",
+                max_packets=3,
+                proposed_origin_iso2="MX",
+                download_attachments=False,
+                timeout=UPSTREAM_HTTP_TIMEOUT_SEC,
+            ),
+        ),
+        (
+            "govcon:inverter:MX:2:False",
+            DEFAULT_FRESH_TTL_SEC,
+            lambda: run_govcon_rfi_capture_pipeline(
+                query="inverter",
+                max_packets=2,
+                proposed_origin_iso2="MX",
+                download_attachments=False,
+                timeout=UPSTREAM_HTTP_TIMEOUT_SEC,
+            ),
+        ),
+        (
+            "cross_cit:8507.60::1:3",
+            DEFAULT_FRESH_TTL_SEC,
+            lambda: get_cross_cit_catalysts(
+                "8507.60",
+                query="",
+                is_public=1,
+                max_bulletins=3,
+                cache_dir=sdir / "cross_cit_cache",
+                timeout=12.0,
+            ),
+        ),
+    ]
+    for key, ttl, fn in jobs:
+        try:
+            cache.get_or_compute(key, ttl, fn)
+        except Exception:
+            continue
+
+
 class ExchangeHTTPHandler(BaseHTTPRequestHandler):
     """Unified 4-Blade REST + CORS + Streamable HTTP MCP request handler."""
 
@@ -192,13 +358,16 @@ class ExchangeHTTPHandler(BaseHTTPRequestHandler):
 
     def _send_json(self, code: int, obj: Any) -> None:
         body = json.dumps(obj, ensure_ascii=False, default=str).encode("utf-8")
-        self.send_response(code)
-        self._send_cors_headers()
-        self.send_header("Content-Type", "application/json; charset=utf-8")
-        self.send_header("Content-Length", str(len(body)))
-        self.send_header("X-Sovereign-Fleet-Version", SERVER_VERSION)
-        self.end_headers()
-        self.wfile.write(body)
+        try:
+            self.send_response(code)
+            self._send_cors_headers()
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("X-Sovereign-Fleet-Version", SERVER_VERSION)
+            self.end_headers()
+            self.wfile.write(body)
+        except (BrokenPipeError, ConnectionResetError):
+            return
 
     def _read_json_body(self) -> tuple[dict[str, Any] | None, tuple[int, dict[str, Any]] | None]:
         raw_cl = self.headers.get("Content-Length")
@@ -281,19 +450,23 @@ class ExchangeHTTPHandler(BaseHTTPRequestHandler):
         }
 
     def do_OPTIONS(self) -> None:
-        self.send_response(204)
-        self._send_cors_headers()
-        self.send_header("Content-Length", "0")
-        self.end_headers()
+        try:
+            self.send_response(204)
+            self._send_cors_headers()
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+        except (BrokenPipeError, ConnectionResetError):
+            return
 
     def do_GET(self) -> None:
         parsed = urlparse(self.path)
         path = parsed.path.rstrip("/") or "/"
         qs = {k: v[0] for k, v in parse_qs(parsed.query, keep_blank_values=False).items() if v}
-        fresh = _parse_bool_flag(qs.get("fresh"), False)
         sdir = self._state_dir()
 
         try:
+            fresh = _parse_bool_flag(qs.get("fresh"), False)
+
             if path == "/":
                 self._send_json(
                     200,
@@ -347,11 +520,12 @@ class ExchangeHTTPHandler(BaseHTTPRequestHandler):
                 sam_q = qs.get("sam_query") or "inverter OR converter OR sensor OR router"
                 res = self.cache.get_or_compute(
                     f"xray:{hts}:{hub}:{sam_q}",
-                    DEFAULT_CACHE_TTL_SEC,
+                    DEFAULT_FRESH_TTL_SEC,
                     lambda: run_live_tariff_xray(
                         hts_or_keyword=hts,
                         sam_query=sam_q,
                         proposed_origin_iso2=hub,
+                        timeout=UPSTREAM_HTTP_TIMEOUT_SEC,
                     ),
                     bypass=fresh,
                 )
@@ -370,8 +544,13 @@ class ExchangeHTTPHandler(BaseHTTPRequestHandler):
                 period = qs.get("period")
                 res = self.cache.get_or_compute(
                     f"liq:{hts}:{period or ''}",
-                    DEFAULT_CACHE_TTL_SEC,
-                    lambda: fetch_hts_bilateral_liquidity(hts, period=period, include_usitc=True),
+                    DEFAULT_FRESH_TTL_SEC,
+                    lambda: fetch_hts_bilateral_liquidity(
+                        hts,
+                        period=period,
+                        include_usitc=True,
+                        timeout=UPSTREAM_HTTP_TIMEOUT_SEC,
+                    ),
                     bypass=fresh,
                 )
                 self._send_json(200, res)
@@ -383,11 +562,12 @@ class ExchangeHTTPHandler(BaseHTTPRequestHandler):
                 excerpts_n = _parse_int_bounded(qs.get("fetch_excerpts_count"), 6, 0, 15)
                 res = self.cache.get_or_compute(
                     f"sec_lb:{limit}:{enrich_n}:{excerpts_n}",
-                    600.0,
+                    1800.0,
                     lambda: scan_sec_drawback_leaderboard(
                         limit=limit,
                         enrich_xbrl_count=enrich_n,
                         fetch_excerpts_count=excerpts_n,
+                        timeout=UPSTREAM_HTTP_TIMEOUT_SEC,
                     ),
                     bypass=fresh,
                 )
@@ -401,8 +581,14 @@ class ExchangeHTTPHandler(BaseHTTPRequestHandler):
                 limit = _parse_int_bounded(qs.get("limit"), 30, 1, 100)
                 res = self.cache.get_or_compute(
                     f"brokers:{state}:{city}:{q}:{limit}",
-                    600.0,
-                    lambda: fetch_cbp_licensed_brokers(state=state, city=city, query=q, limit=limit),
+                    1800.0,
+                    lambda: fetch_cbp_licensed_brokers(
+                        state=state,
+                        city=city,
+                        query=q,
+                        limit=limit,
+                        timeout=UPSTREAM_HTTP_TIMEOUT_SEC,
+                    ),
                     bypass=fresh,
                 )
                 self._send_json(200, res)
@@ -415,12 +601,13 @@ class ExchangeHTTPHandler(BaseHTTPRequestHandler):
                 dl_att = _parse_bool_flag(qs.get("download_attachments"), False)
                 res = self.cache.get_or_compute(
                     f"govcon:{q}:{hub}:{max_p}:{dl_att}",
-                    DEFAULT_CACHE_TTL_SEC,
+                    DEFAULT_FRESH_TTL_SEC,
                     lambda: run_govcon_rfi_capture_pipeline(
                         query=q,
                         max_packets=max_p,
                         proposed_origin_iso2=hub,
                         download_attachments=dl_att,
+                        timeout=UPSTREAM_HTTP_TIMEOUT_SEC,
                     ),
                     bypass=fresh,
                 )
@@ -434,13 +621,14 @@ class ExchangeHTTPHandler(BaseHTTPRequestHandler):
                 max_b = _parse_int_bounded(qs.get("max_bulletins"), 3, 1, 8)
                 res = self.cache.get_or_compute(
                     f"cross_cit:{hts}:{q}:{is_pub}:{max_b}",
-                    DEFAULT_CACHE_TTL_SEC,
+                    DEFAULT_FRESH_TTL_SEC,
                     lambda: get_cross_cit_catalysts(
                         hts,
                         query=q,
                         is_public=is_pub,
                         max_bulletins=max_b,
                         cache_dir=sdir / "cross_cit_cache",
+                        timeout=UPSTREAM_HTTP_TIMEOUT_SEC,
                     ),
                     bypass=fresh,
                 )
@@ -454,13 +642,14 @@ class ExchangeHTTPHandler(BaseHTTPRequestHandler):
                 limit = _parse_int_bounded(qs.get("limit"), 265, 1, 350)
                 res = self.cache.get_or_compute(
                     f"ftz_zones:{state}:{port_q}:{q}:{limit}",
-                    600.0,
+                    1800.0,
                     lambda: fetch_us_ftz_grantee_directory(
                         state=state,
                         port_query=port_q,
                         query=q,
                         limit=limit,
                         cache_dir=sdir / "ftz_cache",
+                        timeout=12.0,
                     ),
                     bypass=fresh,
                 )
@@ -484,6 +673,8 @@ class ExchangeHTTPHandler(BaseHTTPRequestHandler):
                 return
 
             self._send_json(404, {"ok": False, "error": f"not_found:{path}"})
+        except ValueError as exc:
+            self._send_json(400, {"ok": False, "error": f"bad_request:{exc}"})
         except Exception as exc:
             self._send_json(500, {"ok": False, "error": f"internal_error:{exc}"})
 
@@ -605,7 +796,8 @@ class ExchangeHTTPHandler(BaseHTTPRequestHandler):
                     incumbent_unit_benchmark_usd=parse_optional_fraction(body.get("incumbent_unit_benchmark_usd")),
                     landed_unit_cost_usd=parse_optional_fraction(body.get("landed_unit_cost_usd")),
                     annual_imported_cogs_usd=parse_optional_fraction(body.get("annual_imported_cogs_usd")),
-                    compose_bazaar=bool(body.get("compose_bazaar", False)),
+                    compose_bazaar=_parse_bool_flag(body.get("compose_bazaar"), False),
+                    timeout=UPSTREAM_HTTP_TIMEOUT_SEC,
                 )
                 self._send_json(200, res)
                 return
@@ -619,17 +811,25 @@ class ExchangeHTTPHandler(BaseHTTPRequestHandler):
             if path == "/api/exchange/match":
                 ex = DrawbackExchange(sdir / "drawback_exchange.sqlite3")
                 hts_arg = body.get("hts8") or body.get("hts_code") or body.get("hts")
+                fee_bps = _parse_strict_int(body.get("contingency_fee_bps"), "contingency_fee_bps", default=2000, lo=0, hi=5000)
+                imp_bps = _parse_strict_int(body.get("importer_net_split_bps"), "importer_net_split_bps", default=6000, lo=0, hi=10000)
+                assert fee_bps is not None and imp_bps is not None
                 res = ex.match_orderbook(
                     hts8=str(hts_arg) if hts_arg else None,
-                    commit=bool(body.get("commit", False)),
-                    contingency_fee_bps=_parse_int_bounded(body.get("contingency_fee_bps"), 2000, 0, 5000),
-                    importer_net_split_bps=_parse_int_bounded(body.get("importer_net_split_bps"), 6000, 0, 10000),
-                    include_broker_referrals=bool(body.get("include_broker_referrals", False)),
+                    commit=_parse_bool_flag(body.get("commit"), False),
+                    contingency_fee_bps=fee_bps,
+                    importer_net_split_bps=imp_bps,
+                    include_broker_referrals=_parse_bool_flag(body.get("include_broker_referrals"), False),
                 )
                 self._send_json(200 if res.get("ok") else 400, res)
                 return
 
             if path == "/api/govcon/rfi-draft":
+                est_qty = _parse_strict_int(body.get("estimated_quantity"), "estimated_quantity", default=None, lo=1, hi=100_000_000)
+                margin_bps = _parse_strict_int(body.get("target_margin_floor_bps"), "target_margin_floor_bps", default=1800, lo=0, hi=100_000)
+                undercut_bps = _parse_strict_int(body.get("undercut_floor_bps"), "undercut_floor_bps", default=1200, lo=0, hi=9999)
+                prime_bps = _parse_strict_int(body.get("prime_pass_through_fee_bps"), "prime_pass_through_fee_bps", default=None, lo=0, hi=4999)
+                assert margin_bps is not None and undercut_bps is not None
                 res = draft_co_rfi_response(
                     notice_id=str(body.get("notice_id") or ""),
                     solicitation_payload=body.get("solicitation_payload") if isinstance(body.get("solicitation_payload"), dict) else None,
@@ -637,18 +837,15 @@ class ExchangeHTTPHandler(BaseHTTPRequestHandler):
                     proposed_origin_iso2=str(body.get("proposed_origin_iso2") or body.get("hub") or "MX"),
                     incumbent_benchmark_unit_usd=body.get("incumbent_benchmark_unit_usd"),
                     our_landed_taa_unit_usd=body.get("our_landed_taa_unit_usd"),
-                    estimated_quantity=int(body["estimated_quantity"]) if body.get("estimated_quantity") else None,
-                    target_margin_floor_bps=_parse_int_bounded(body.get("target_margin_floor_bps"), 1800, 0, 9000),
-                    undercut_floor_bps=_parse_int_bounded(body.get("undercut_floor_bps"), 1200, 0, 9000),
-                    prime_pass_through_fee_bps=(
-                        _parse_int_bounded(body.get("prime_pass_through_fee_bps"), 500, 0, 5000)
-                        if body.get("prime_pass_through_fee_bps") is not None
-                        else None
-                    ),
-                    download_attachments=bool(body.get("download_attachments", False)),
+                    estimated_quantity=est_qty,
+                    target_margin_floor_bps=margin_bps,
+                    undercut_floor_bps=undercut_bps,
+                    prime_pass_through_fee_bps=prime_bps,
+                    download_attachments=_parse_bool_flag(body.get("download_attachments"), False),
                     sender_org_name=str(body.get("sender_org_name") or ""),
                     sender_contact_name=str(body.get("sender_contact_name") or ""),
                     sender_contact_email=str(body.get("sender_contact_email") or ""),
+                    timeout=UPSTREAM_HTTP_TIMEOUT_SEC,
                 )
                 self._send_json(200 if res.get("ok") else 400, res)
                 return
@@ -667,21 +864,31 @@ class ExchangeHTTPHandler(BaseHTTPRequestHandler):
                     return
                 reexp = parse_optional_fraction(body.get("reexport_share")) or Fraction(0)
                 fixed_cost = parse_optional_fraction(body.get("zone_annual_fixed_cost_usd")) or Fraction(0)
+                ann_units = _parse_strict_int(body.get("annual_units"), "annual_units", default=0, lo=0, hi=1_000_000_000)
+                assert ann_units is not None
                 res = discover_live_ftz_inverted_tariff(
                     finished_hts=fin_hts,
                     component_specs=specs,
                     reexport_share=reexp,
-                    annual_units=max(0, int(body.get("annual_units") or 0)),
+                    annual_units=ann_units,
                     zone_annual_fixed_cost_usd=fixed_cost,
                     zone_id=str(body.get("zone_id") or "US_FTZ_LIVE"),
                     preferred_state=str(body.get("preferred_state") or ""),
                     port_query=str(body.get("port_query") or ""),
-                    include_live_zones=bool(body.get("include_live_zones", True)),
+                    include_live_zones=_parse_bool_flag(body.get("include_live_zones"), True),
+                    timeout=UPSTREAM_HTTP_TIMEOUT_SEC,
                 )
                 self._send_json(200 if res.get("ok") else 400, res)
                 return
 
             if path == "/api/ftz/auctions":
+                agg_units = _parse_strict_int(
+                    body.get("aggregated_annual_units"),
+                    "aggregated_annual_units",
+                    default=None,
+                    lo=1,
+                    hi=1_000_000_000,
+                )
                 res = create_syndicate_rfp(
                     cohort_name=str(body.get("cohort_name") or ""),
                     finished_hts=str(body.get("finished_hts") or ""),
@@ -689,10 +896,10 @@ class ExchangeHTTPHandler(BaseHTTPRequestHandler):
                     member_cohorts=body.get("member_cohorts") or (),
                     sec_verified_ciks=body.get("sec_verified_ciks") or (),
                     aggregated_annual_import_usd=body.get("aggregated_annual_import_usd"),
-                    aggregated_annual_units=body.get("aggregated_annual_units"),
+                    aggregated_annual_units=agg_units,
                     reexport_share=body.get("reexport_share", 0),
                     target_jurisdictions=body.get("target_jurisdictions") or ("US_FTZ", "MX", "PL", "CA", "KR", "SG"),
-                    required_taa_compliant=bool(body.get("required_taa_compliant", False)),
+                    required_taa_compliant=_parse_bool_flag(body.get("required_taa_compliant"), False),
                     rfp_id=str(body["rfp_id"]) if body.get("rfp_id") else None,
                     db_path=sdir / "ftz_auctions.sqlite3",
                 )
@@ -706,12 +913,19 @@ class ExchangeHTTPHandler(BaseHTTPRequestHandler):
                     existing = list_syndicate_auctions(status="OPEN_FOR_BIDS", limit=10, include_ranked_bids=False, db_path=auction_db)
                     rfps = existing.get("auctions") or existing.get("rfps") or []
                     if body.get("cohort_name") and body.get("finished_hts"):
+                        agg_units = _parse_strict_int(
+                            body.get("aggregated_annual_units"),
+                            "aggregated_annual_units",
+                            default=None,
+                            lo=1,
+                            hi=1_000_000_000,
+                        )
                         created = create_syndicate_rfp(
                             cohort_name=str(body["cohort_name"]),
                             finished_hts=str(body["finished_hts"]),
                             component_hts_codes=body.get("component_hts_codes") or (),
                             aggregated_annual_import_usd=body.get("aggregated_annual_import_usd"),
-                            aggregated_annual_units=body.get("aggregated_annual_units"),
+                            aggregated_annual_units=agg_units,
                             db_path=auction_db,
                         )
                         if not created.get("ok"):
@@ -746,6 +960,18 @@ class ExchangeHTTPHandler(BaseHTTPRequestHandler):
                     "SG": "SG_USSFTA",
                 }.get(jur, "OTHER")
                 ctype = str(body.get("corridor_type") or default_ctype).strip().upper()
+                turnaround = _parse_strict_int(body.get("turnaround_days"), "turnaround_days", default=14, lo=0, hi=365)
+                quota = _parse_strict_int(body.get("committed_quota_units"), "committed_quota_units", default=0, lo=0, hi=1_000_000_000)
+                rebate_bps = _parse_strict_int(
+                    body.get("corridor_equity_or_rebate_bps"),
+                    "corridor_equity_or_rebate_bps",
+                    default=0,
+                    lo=0,
+                    hi=5000,
+                )
+                assert turnaround is not None and quota is not None and rebate_bps is not None
+                raw_taa = body.get("taa_compliant")
+                eff_taa = _parse_bool_flag(raw_taa) if raw_taa is not None else None
                 res = submit_corridor_bid(
                     rfp_id=rfp_id,
                     bidder_name=bidder,
@@ -754,10 +980,10 @@ class ExchangeHTTPHandler(BaseHTTPRequestHandler):
                     effective_duty_rate_pct=body.get("effective_duty_rate_pct", 0),
                     annual_fixed_fee_usd=body.get("annual_fixed_fee_usd", 0),
                     handling_fee_per_unit_usd=body.get("handling_fee_per_unit_usd", body.get("unit_handling_fee_usd", 0)),
-                    turnaround_days=_parse_int_bounded(body.get("turnaround_days"), 14, 1, 365),
-                    committed_quota_units=max(0, int(body.get("committed_quota_units") or 0)),
-                    corridor_equity_or_rebate_bps=_parse_int_bounded(body.get("corridor_equity_or_rebate_bps"), 0, 0, 10000),
-                    taa_compliant=body.get("taa_compliant"),
+                    turnaround_days=turnaround,
+                    committed_quota_units=quota,
+                    corridor_equity_or_rebate_bps=rebate_bps,
+                    taa_compliant=eff_taa,
                     ftz_zone_number=str(body.get("ftz_zone_number") or ""),
                     contact_email=str(body.get("contact_email") or body.get("operator_contact") or ""),
                     notes=str(body.get("notes") or ""),
@@ -772,7 +998,7 @@ class ExchangeHTTPHandler(BaseHTTPRequestHandler):
                 res = process_clearing_intake(
                     norm,
                     db_path=sdir / "clearing_intakes.sqlite3",
-                    dispatch_email=bool(norm.get("dispatch_email", False)),
+                    dispatch_email=_parse_bool_flag(norm.get("dispatch_email"), False),
                 )
                 self._send_json(200 if res.get("ok") else 400, res)
                 return
@@ -790,19 +1016,24 @@ def create_exchange_server(
     port: int = DEFAULT_BIND_PORT,
     state_dir: Path = DEFAULT_STATE_DIR,
     public_url: str = PUBLIC_EXCHANGE_DEFAULT_URL,
+    warm_cache: bool = False,
 ) -> ThreadingHTTPServer:
     """Instantiate a configured ThreadingHTTPServer for the unified 4-Blade Exchange + MCP."""
     resolved_dir = Path(state_dir).expanduser().resolve()
     resolved_dir.mkdir(parents=True, exist_ok=True)
+    shared_cache = _TTLCache(max_entries=128)
 
     class _ConfiguredHandler(ExchangeHTTPHandler):
         pass
 
     _ConfiguredHandler.state_dir = resolved_dir
-    _ConfiguredHandler.cache = _TTLCache(max_entries=128)
+    _ConfiguredHandler.cache = shared_cache
     _ConfiguredHandler.public_url = public_url
     _ConfiguredHandler.started_at_utc = _utc_now()
-    return ThreadingHTTPServer((host, int(port)), _ConfiguredHandler)
+    srv = ThreadingHTTPServer((host, int(port)), _ConfiguredHandler)
+    if warm_cache:
+        threading.Thread(target=warm_exchange_cache, args=(shared_cache, resolved_dir), daemon=True).start()
+    return srv
 
 
 def main() -> int:
@@ -820,6 +1051,11 @@ def main() -> int:
         action="store_true",
         help="Register https://tariff.fastmesh.dev via FastMesh Gateway /v1/routes/register on startup",
     )
+    ap.add_argument(
+        "--no-warm-cache",
+        action="store_true",
+        help="Disable background pre-warming of hot .gov GET routes on startup",
+    )
     args = ap.parse_args()
 
     if args.register_public_route:
@@ -835,6 +1071,7 @@ def main() -> int:
         port=args.port,
         state_dir=Path(args.state_dir),
         public_url=args.public_url,
+        warm_cache=not args.no_warm_cache,
     )
     t = threading.Thread(target=srv.serve_forever, daemon=True)
     t.start()
@@ -864,6 +1101,7 @@ __all__ = [
     "ExchangeHTTPHandler",
     "create_exchange_server",
     "main",
+    "warm_exchange_cache",
 ]
 
 if __name__ == "__main__":
