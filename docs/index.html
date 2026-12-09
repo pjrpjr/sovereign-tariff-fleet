@@ -1,14 +1,14 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Sovereign Tariff Fleet v3.0 — 全球关税冤大头照妖镜 × 4-Blade Sovereignty Exchange</title>
-<meta name="description" content="Live 4-Blade Z3 Tariff & Sovereignty Exchange: 19 U.S.C. 1313(j)(2) Cross-Entity Drawback Dark Pool, SAM.gov TAA RFI Spec-Capture, Loper Bright CBP CROSS/CIT Terminal, and US FTZ Syndicate Reverse-Auction.">
+<title>Sovereign Tariff Exchange — Live USITC 2026HTSRev24 Z3 Duty Drawback, CIT §1581(i) &amp; US FTZ Engine</title>
+<meta name="description" content="Live deterministic 4-blade US tariff &amp; cross-border sovereignty exchange: 19 U.S.C. 1313(j)(2) Z3 Duty Drawback Pool, SAM.gov TAA RFI Spec-Capture, Post-Loper Bright CBP CROSS / CIT 1581(i) Catalyst Terminal, and US Foreign-Trade Zone (19 CFR 146.65) Inverted-Tariff Engine.">
 <style>
 :root{--bg:#090d10;--panel:#10171d;--card:#141e26;--ink:#e9f1f4;--muted:#8ea3b0;--accent:#19c37d;--accent2:#38bdf8;--warn:#f59e0b;--danger:#ef4444;--line:#22313c;--mono:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,Helvetica,Arial,sans-serif}
 a{color:var(--accent2);text-decoration:none}
 a:hover{text-decoration:underline}
 .wrap{max-width:1180px;margin:0 auto;padding:24px 18px 56px}
@@ -18,7 +18,7 @@ a:hover{text-decoration:underline}
 .dot.ok{background:var(--accent)}
 .dot.err{background:var(--danger)}
 h1{font-size:26px;line-height:1.22;margin:10px 0 8px;letter-spacing:-.02em}
-.sub{color:var(--muted);max-width:820px;margin:0 0 14px;font-size:13.5px}
+.sub{color:var(--muted);max-width:860px;margin:0 0 14px;font-size:13.5px}
 .actions{display:flex;flex-wrap:wrap;gap:8px}
 .btn{display:inline-flex;align-items:center;gap:6px;padding:8px 13px;border-radius:6px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:12.5px;font-weight:600;cursor:pointer}
 .btn:hover{border-color:var(--accent2);text-decoration:none}
@@ -57,6 +57,10 @@ pre{background:#070a0d;border:1px solid var(--line);color:#cfe4ee;padding:12px;b
 .warn-txt{color:var(--warn)}
 .err-txt{color:var(--danger)}
 .tbl-wrap{overflow-x:auto}
+.packs{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;margin:14px 0}
+.pack{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:13px;display:flex;flex-direction:column;justify-content:space-between;gap:8px}
+.pack .price{font-family:var(--mono);font-size:18px;font-weight:700;color:var(--accent)}
+.pack .title{font-weight:700;font-size:13px}
 footer{margin-top:36px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:12px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px}
 </style>
 </head>
@@ -64,66 +68,67 @@ footer{margin-top:36px;padding-top:16px;border-top:1px solid var(--line);color:v
 <main class="wrap">
   <header class="top">
     <div>
-      <span class="badge"><span id="healthDot" class="dot"></span> Sovereign Tariff Fleet v3.0 · Live 4-Blade Exchange</span>
-      <h1>全球关税冤大头照妖镜 × 4-Blade Sovereignty Exchange</h1>
-      <p class="sub">19 U.S.C. § 1313(j)(2) 陌生人退税对敲暗池 · SAM.gov 政采 RFI 预埋与 SDVOSB 主包借壳 · Post-<em>Loper Bright</em> CBP CROSS / CIT 债权终端 · 美国 FTZ (19 U.S.C. § 81a) 辛迪加反向竞标大厅。100% 实时官方 .gov / Z3 符号证明，零虚构数字。</p>
+      <span class="badge"><span id="healthDot" class="dot"></span> Sovereign Tariff Exchange v3.0 · Live USITC 2026HTSRev24 Z3 Engine</span>
+      <h1>Sovereign Tariff Exchange — Deterministic Z3 Duty Drawback, CIT §1581(i) &amp; US FTZ Terminal</h1>
+      <p class="sub">Live deterministic statutory verification on official US government feeds (USITC 2026HTSRev24, US Census IntlTrade, SEC EDGAR XBRL, SAM.gov, CBP CROSS/Bulletin 19 U.S.C. §1625(c), US CIT 28 U.S.C. §1581(i), and US FTZ Board OFIS). Built for licensed US Customs Brokers (19 CFR Part 111), corporate trade compliance desks, US/EU international trade counsel, and federal prime contractors. Zero synthetic numbers; SHA-256 official receipts on every query.</p>
       <div class="actions">
-        <a class="btn primary" href="https://bazaar.fastmesh.dev/card/z3_hts_tariff_drawback_inverter_live" target="_blank" rel="noopener">Z3 Tariff &amp; Drawback ($0.25 x402)</a>
-        <a class="btn" href="https://bazaar.fastmesh.dev/card/crossborder_rfi_taa_arbitrage_fleet_live" target="_blank" rel="noopener">TAA RFI Arbitrage ($0.50 x402)</a>
-        <a class="btn" href="https://www.creem.io/product/prod_1AySzLcSS153wW0AF8tqIN" target="_blank" rel="noopener">Drawback Pack ($650 Creem)</a>
-        <a class="btn" href="https://www.creem.io/product/prod_6GldoC4Con1vRWL4yx2ofr" target="_blank" rel="noopener">FTZ Syndicate ($1,495 Creem)</a>
+        <a class="btn primary" href="https://www.creem.io/product/prod_1472kQllIy0U7Pnh5oGs1y" target="_blank" rel="noopener">HTS &amp; Ch.99 Audit Pack ($295)</a>
+        <a class="btn" href="https://www.creem.io/product/prod_77HHkWGZY5lPDRfy53hTOE" target="_blank" rel="noopener">1313(j)(2) Drawback Pack ($650)</a>
+        <a class="btn" href="https://www.creem.io/product/prod_2odUJXcokQvakYDZwcbiiF" target="_blank" rel="noopener">CBP 1625(c) &amp; CIT Dossier ($350)</a>
+        <a class="btn" href="https://www.creem.io/product/prod_4IWR6NQmTryWidvHUdaJp5" target="_blank" rel="noopener">US FTZ Enterprise Pack ($1,495)</a>
+        <a class="btn" href="https://bazaar.fastmesh.dev/card/z3_hts_tariff_drawback_inverter_live" target="_blank" rel="noopener">x402 Z3 MCP ($0.25 USDC)</a>
         <a class="btn" href="https://github.com/pjrpjr/sovereign-tariff-fleet" target="_blank" rel="noopener">GitHub (MIT)</a>
         <a class="btn" href="https://glama.ai/mcp/connectors/io.github.pjrpjr/sovereign-tariff-fleet" target="_blank" rel="noopener">Glama MCP Connector</a>
-        <a class="btn" href="./llms.txt" target="_blank" rel="noopener">llms.txt / MCP</a>
       </div>
-      <div style="margin-top:10px">
-        <a href="https://glama.ai/mcp/connectors/io.github.pjrpjr/sovereign-tariff-fleet" target="_blank" rel="noopener"><img src="https://glama.ai/mcp/connectors/io.github.pjrpjr/sovereign-tariff-fleet/badges/score.svg" alt="Sovereign Tariff Fleet MCP connector on Glama" height="20"></a>
+      <div style="margin-top:10px;display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+        <a href="https://glama.ai/mcp/connectors/io.github.pjrpjr/sovereign-tariff-fleet" target="_blank" rel="noopener"><img src="https://glama.ai/mcp/connectors/io.github.pjrpjr/sovereign-tariff-fleet/badges/score.svg" alt="Sovereign Tariff Exchange MCP connector on Glama" height="20"></a>
+        <span class="muted">Clearing &amp; Trade Desk: <a href="mailto:tariff@fastmesh.dev">tariff@fastmesh.dev</a> · Streamable HTTP MCP: <code>https://tariff.fastmesh.dev/mcp</code> (no API key required)</span>
       </div>
     </div>
   </header>
 
   <section class="api-bar">
     <strong>Live Public Exchange API:</strong>
-    <input id="apiBase" type="url" value="" placeholder="https://exchange-api-url">
+    <input id="apiBase" type="url" value="" placeholder="https://tariff.fastmesh.dev">
     <button class="btn sm" id="btnCheckHealth">Refresh /health</button>
     <span id="healthText" class="muted">Connecting to live backend...</span>
   </section>
 
   <section class="status-strip" id="kpiStrip">
     <div class="kpi"><div class="k">Version &amp; Solver</div><div class="v" id="kpiVer">—</div></div>
-    <div class="kpi"><div class="k">Blade 1 · Orderbook</div><div class="v" id="kpiB1">—</div></div>
-    <div class="kpi"><div class="k">Blade 2 · GovCon RFI</div><div class="v" id="kpiB2">—</div></div>
-    <div class="kpi"><div class="k">Blade 3 · CROSS / CIT</div><div class="v" id="kpiB3">—</div></div>
-    <div class="kpi"><div class="k">Blade 4 · FTZ Auctions</div><div class="v" id="kpiB4">—</div></div>
+    <div class="kpi"><div class="k">Blade 1 · 1313(j)(2) Drawback</div><div class="v" id="kpiB1">—</div></div>
+    <div class="kpi"><div class="k">Blade 2 · GovCon TAA RFI</div><div class="v" id="kpiB2">—</div></div>
+    <div class="kpi"><div class="k">Blade 3 · CROSS / CIT 1581(i)</div><div class="v" id="kpiB3">—</div></div>
+    <div class="kpi"><div class="k">Blade 4 · US FTZ 146.65</div><div class="v" id="kpiB4">—</div></div>
   </section>
 
   <nav class="tabs" role="tablist">
-    <button class="tab active" data-tab="xray">0 · 照妖镜 X-Ray</button>
-    <button class="tab" data-tab="blade1">1 · 1313(j)(2) 对敲暗池</button>
-    <button class="tab" data-tab="blade2">2 · 政采 RFI 预埋</button>
-    <button class="tab" data-tab="blade3">3 · Loper Bright / CIT</button>
-    <button class="tab" data-tab="blade4">4 · FTZ 辛迪加竞标</button>
-    <button class="tab" data-tab="clearing">5 · 零牌照清算 &amp; MCP</button>
+    <button class="tab active" data-tab="xray">0 · Live Z3 Tariff X-Ray</button>
+    <button class="tab" data-tab="blade1">1 · 1313(j)(2) Drawback Pool</button>
+    <button class="tab" data-tab="blade2">2 · GovCon TAA RFI</button>
+    <button class="tab" data-tab="blade3">3 · Loper Bright / CIT 1581(i)</button>
+    <button class="tab" data-tab="blade4">4 · US FTZ 146.65 Corridors</button>
+    <button class="tab" data-tab="clearing">5 · Fixed-Fee Packs &amp; MCP</button>
   </nav>
 
   <!-- TAB 0: X-RAY -->
   <section class="pane active" id="pane-xray">
     <div class="box">
-      <h2>全球关税冤大头照妖镜 (Live USITC HTS + Ch.99 Notes + Z3 Frontier)</h2>
+      <h2>Live USITC 2026HTSRev24 Tariff X-Ray (Ch.99 Notes + Z3 Statutory Frontier)</h2>
       <div class="pills">
-        <span class="pill" data-xray="8507.60">8507.60 锂电池</span>
-        <span class="pill" data-xray="8541.43">8541.43 光伏组件</span>
-        <span class="pill" data-xray="8708.29">8708.29 汽车车身件</span>
-        <span class="pill" data-xray="8471.50">8471.50 服务器</span>
-        <span class="pill" data-xray="8504.40">8504.40 逆变器</span>
-        <span class="pill" data-xray="8517.62">8517.62 路由器</span>
+        <span class="pill" data-xray="8507.60">8507.60 Li-Ion Batteries</span>
+        <span class="pill" data-xray="8541.43">8541.43 Solar Modules</span>
+        <span class="pill" data-xray="8708.29">8708.29 Auto Body Parts</span>
+        <span class="pill" data-xray="8471.50">8471.50 Processing Units</span>
+        <span class="pill" data-xray="8504.40">8504.40 Power Converters</span>
+        <span class="pill" data-xray="8517.62">8517.62 Network Routers</span>
       </div>
       <div class="row">
         <div class="field"><label>HTS Code or Keyword</label><input id="xrayHts" value="8507.60"></div>
         <div class="field"><label>Candidate Assembly Hub (ISO-2)</label><input id="xrayHub" value="MX"></div>
         <button class="btn primary" id="btnRunXray">Run Live Z3 X-Ray</button>
       </div>
-      <div id="xraySummary" class="muted">Enter any US HTS code to inspect live USITC MFN, Chapter 99 Section 301/232 surcharges, 1313(j)(2) drawback basis points, and best lawful FTA corridor.</div>
+      <div id="xraySummary" class="muted">Enter any US HTS code to inspect live USITC MFN, Chapter 99 Section 301/232 surcharges, 19 U.S.C. §1313(j)(2) drawback eligibility in basis points, and lawful FTA/FTZ corridors.</div>
       <pre id="xrayJson" hidden></pre>
     </div>
   </section>
@@ -132,39 +137,39 @@ footer{margin-top:36px;padding-top:16px;border-top:1px solid var(--line);color:v
   <section class="pane" id="pane-blade1">
     <div class="grid2">
       <div class="box">
-        <h3>Live US Census Bilateral 1313(j)(2) Liquidity Pool</h3>
+        <h3>Live US Census Bilateral 19 U.S.C. §1313(j)(2) Liquidity Pool</h3>
         <div class="row">
           <div class="field"><label>6/8-Digit HTS</label><input id="liqHts" value="8507.60"></div>
           <button class="btn primary" id="btnLiq">Query Live Census Pool</button>
         </div>
-        <div id="liqOut" class="muted">Real US Census monthly/YTD CN imports vs non-USMCA exports (excluding CA/MX per 19 U.S.C. § 1313(j)(4)).</div>
+        <div id="liqOut" class="muted">Official US Census monthly/YTD CN imports vs. non-USMCA exports (strictly excluding CA/MX per 19 U.S.C. §1313(j)(4)).</div>
         <pre id="liqJson" hidden></pre>
       </div>
       <div class="box">
-        <h3>Full-Market SEC EDGAR Tariff-Bleed &amp; Refund Leaderboard</h3>
+        <h3>SEC EDGAR Tariff-Impact &amp; Duty-Refund Disclosure Leaderboard</h3>
         <div class="row">
           <button class="btn primary" id="btnSecBoard">Load Live SEC 10-K/10-Q Filers</button>
         </div>
-        <div id="secBoardOut" class="tbl-wrap muted">Ranked real SEC EDGAR XBRL filers mentioning Section 301 / duty drawback / IEEPA / tariff refunds.</div>
+        <div id="secBoardOut" class="tbl-wrap muted">Ranked official SEC EDGAR XBRL filers disclosing Section 301 exposure, duty drawback programs, or IEEPA tariff refund contingencies.</div>
       </div>
     </div>
 
     <div class="grid2">
       <div class="box">
-        <h3>Submit Real Party A (Import) or Party B (Export) Lot</h3>
+        <h3>Submit Party A (Import) or Party B (Export) Lot</h3>
         <div class="row">
           <div class="field">
             <label>Side</label>
             <select id="lotSide">
-              <option value="import">Party A — Taxed Import Lot (CBP 7501)</option>
-              <option value="export">Party B — Unused Export Lot (1313(j)(2))</option>
+              <option value="import">Party A — Taxed Import Lot (CBP Form 7501)</option>
+              <option value="export">Party B — Unused Export Lot (19 U.S.C. §1313(j)(2))</option>
             </select>
           </div>
           <div class="field"><label>HTS-8 / HTS-10</label><input id="lotHts" value="8507.60.00"></div>
         </div>
         <div class="row">
-          <div class="field"><label>Entity / Entry Ref</label><input id="lotRef" placeholder="e.g. IMP-2025-ACME-01"></div>
-          <div class="field"><label>Date (YYYY-MM-DD)</label><input id="lotDate" value="2025-06-15"></div>
+          <div class="field"><label>Entity / Entry Ref</label><input id="lotRef" placeholder="e.g. IMP-2026-ACME-01"></div>
+          <div class="field"><label>Date (YYYY-MM-DD)</label><input id="lotDate" value="2026-06-15"></div>
           <div class="field"><label>Quantity (Units)</label><input id="lotQty" type="number" min="1" value="100"></div>
         </div>
         <div class="row">
@@ -177,7 +182,7 @@ footer{margin-top:36px;padding-top:16px;border-top:1px solid var(--line);color:v
           <button class="btn" id="btnLoadBook">Refresh Orderbook</button>
           <button class="btn" id="btnRunMatch">Run Z3 1313(j)(2) Match</button>
         </div>
-        <div id="lotMsg" class="muted">Zero fake lots: every orderbook lot is persisted in SQLite and verified by Z3 against 5-year anniversary, USMCA 1313(j)(4), Sec.232 exclusion, and 99% lesser-of-two cap.</div>
+        <div id="lotMsg" class="muted">Zero synthetic lots: every orderbook lot is persisted in SQLite and verified by Z3 against the 5-year statutory lookback, USMCA §1313(j)(4) bar, Section 232 exclusion, and 99% lesser-of-two cap.</div>
       </div>
       <div class="box">
         <h3>Live Orderbook &amp; Z3 Match Clearing Dossier</h3>
@@ -194,7 +199,7 @@ footer{margin-top:36px;padding-top:16px;border-top:1px solid var(--line);color:v
         <div class="field"><label>SAM.gov Hardware / NAICS Keyword</label><input id="govQ" value="inverter OR battery OR sensor OR router"></div>
         <button class="btn primary" id="btnGovScan">Scan Live SAM.gov + USASpending Primes</button>
       </div>
-      <div id="govOut" class="tbl-wrap muted">Pulls live active SAM.gov Sources Sought / Presolicitation notices, SOW metadata, CO emails, and USASpending.gov incumbent SDVOSB/HUBZone prime partners (bypassing G-39 UEI/CAGE wall via back-to-back FAR 52.219-14 teaming).</div>
+      <div id="govOut" class="tbl-wrap muted">Retrieves active SAM.gov Sources Sought and Presolicitation notices, SOW metadata, Contracting Officer contacts, and USASpending.gov incumbent SDVOSB/HUBZone prime teaming partners (FAR 52.219-14 / 48 CFR Subpart 25.4 TAA compliance).</div>
     </div>
     <div class="box">
       <h3>Compile CO-Ready TAA RFI Technical Capability Packet</h3>
@@ -212,12 +217,12 @@ footer{margin-top:36px;padding-top:16px;border-top:1px solid var(--line);color:v
   <!-- TAB 3: BLADE 3 -->
   <section class="pane" id="pane-blade3">
     <div class="box">
-      <h2>Post-<em>Loper Bright</em> CBP CROSS Revocation &amp; CIT 28 U.S.C. § 1581(i) Catalyst Terminal</h2>
+      <h2>Post-<em>Loper Bright</em> CBP CROSS Revocation &amp; CIT 28 U.S.C. §1581(i) Catalyst Terminal</h2>
       <div class="row">
         <div class="field"><label>HTS Code or Statutory Keyword</label><input id="citHts" value="8507.60"></div>
         <button class="btn primary" id="btnCitScan">Query Live CBP CROSS + CIT + FedReg</button>
       </div>
-      <div id="citOut" class="muted">Real CBP CROSS HQ/NY rulings &amp; 19 U.S.C. § 1625(c) proposed revocations + US Court of International Trade dockets/opinions + Federal Register statutory notices. Zero keyword-adder theater or fabricated claim payouts.</div>
+      <div id="citOut" class="muted">Official CBP CROSS HQ/NY rulings, Customs Bulletin 19 U.S.C. §1625(c) 60-day proposed revocations, US Court of International Trade slip opinions, and Federal Register statutory notices.</div>
       <pre id="citJson" hidden></pre>
     </div>
   </section>
@@ -226,15 +231,15 @@ footer{margin-top:36px;padding-top:16px;border-top:1px solid var(--line);color:v
   <section class="pane" id="pane-blade4">
     <div class="grid2">
       <div class="box">
-        <h3>Live Official US FTZ Board Grantee Directory</h3>
+        <h3>Official US Foreign-Trade Zones Board Grantee Directory</h3>
         <div class="row">
           <div class="field"><label>Filter by State (optional, e.g. TX, CA)</label><input id="ftzState" placeholder="All states"></div>
           <button class="btn primary" id="btnFtzZones">Load Official US FTZ Zones</button>
         </div>
-        <div id="ftzZonesOut" class="tbl-wrap muted">Official US Foreign-Trade Zones Board directory (19 U.S.C. § 81a / 19 CFR § 146.65).</div>
+        <div id="ftzZonesOut" class="tbl-wrap muted">Official US Department of Commerce OFIS Foreign-Trade Zones Board directory (19 U.S.C. §81a / 19 CFR §146.65).</div>
       </div>
       <div class="box">
-        <h3>Z3 Live FTZ Inverted-Tariff Discovery</h3>
+        <h3>Z3 Live FTZ Inverted-Tariff Verification (NPF vs. PF Election)</h3>
         <div class="row">
           <div class="field"><label>Finished HTS</label><input id="ftzFin" value="8708.29.15"></div>
           <div class="field"><label>Component HTS (comma-separated)</label><input id="ftzComps" value="8507.60.00,8504.40.95"></div>
@@ -246,7 +251,7 @@ footer{margin-top:36px;padding-top:16px;border-top:1px solid var(--line);color:v
 
     <div class="grid2">
       <div class="box">
-        <h3>Corridor Reverse-Auction — Submit FTZ / Mexico / EU Operator Bid</h3>
+        <h3>Corridor Reverse-Auction — Submit FTZ / USMCA / EU Operator Bid</h3>
         <div class="row">
           <div class="field"><label>Auction / RFP ID</label><input id="bidAuctionId" placeholder="Leave blank for active cohort"></div>
           <div class="field"><label>Corridor / Zone Name</label><input id="bidZone" placeholder="e.g. FTZ-068 El Paso / Monterrey MX"></div>
@@ -261,10 +266,10 @@ footer{margin-top:36px;padding-top:16px;border-top:1px solid var(--line);color:v
           <button class="btn primary" id="btnSubmitBid">Submit Live Corridor Bid</button>
           <button class="btn" id="btnLoadAuctions">Refresh Auctions</button>
         </div>
-        <div id="bidMsg" class="muted">Z3 Pareto ranking across competing FTZ/USMCA/EU corridors on real landed duty + fee + turnaround.</div>
+        <div id="bidMsg" class="muted">Z3 Pareto ranking across competing FTZ, USMCA, and EU corridors on verified landed duty, handling fee, and lead time.</div>
       </div>
       <div class="box">
-        <h3>Live Syndicate Reverse-Auction Ledger</h3>
+        <h3>Live Corridor Reverse-Auction Ledger</h3>
         <pre id="auctionsJson">Click "Refresh Auctions" to inspect active FTZ/corridor RFPs and bids.</pre>
       </div>
     </div>
@@ -272,45 +277,83 @@ footer{margin-top:36px;padding-top:16px;border-top:1px solid var(--line);color:v
 
   <!-- TAB 5: CLEARING & MCP -->
   <section class="pane" id="pane-clearing">
+    <div class="box">
+      <h2>Fixed-Fee Non-Contingent Audit Packs (Creem Merchant-of-Record)</h2>
+      <div class="packs">
+        <div class="pack">
+          <div>
+            <div class="price">$295</div>
+            <div class="title">USITC 2026HTSRev24 &amp; Chapter 99 Audit Pack</div>
+            <p class="muted">Z3 SMT MFN + Ch.99 Sec.301/232 statutory diff, U.S. Note 20/52 exemption proof, USMCA/EU/FTZ comparison &amp; SHA-256 .gov receipts.</p>
+          </div>
+          <a class="btn primary sm" href="https://www.creem.io/product/prod_1472kQllIy0U7Pnh5oGs1y" target="_blank" rel="noopener">Order $295 Pack</a>
+        </div>
+        <div class="pack">
+          <div>
+            <div class="price">$350</div>
+            <div class="title">CBP 1625(c) Revocation &amp; CIT 1581(i) Dossier</div>
+            <p class="muted">60-day CBP Customs Bulletin revocation tracker, CBP CROSS HQ/NY rulings, US CIT §1581(i) slip opinions &amp; Federal Register index.</p>
+          </div>
+          <a class="btn primary sm" href="https://www.creem.io/product/prod_2odUJXcokQvakYDZwcbiiF" target="_blank" rel="noopener">Order $350 Dossier</a>
+        </div>
+        <div class="pack">
+          <div>
+            <div class="price">$650</div>
+            <div class="title">19 U.S.C. §1313(j)(2) Z3 Drawback Recovery Pack</div>
+            <p class="muted">Sec.301 vs. Sec.232 statutory separation, US Census non-USMCA bilateral pool audit, 5-year lookback &amp; CBP 7551 / 19 CFR §190.33(b) workpapers.</p>
+          </div>
+          <a class="btn primary sm" href="https://www.creem.io/product/prod_77HHkWGZY5lPDRfy53hTOE" target="_blank" rel="noopener">Order $650 Pack</a>
+        </div>
+        <div class="pack">
+          <div>
+            <div class="price">$1,495</div>
+            <div class="title">US FTZ (19 CFR §146.65) &amp; Sovereign Corridor Enterprise</div>
+            <p class="muted">Multi-SKU Z3 NPF/PF inverted-tariff modeling, weekly entry MPF cap analysis, corridor Pareto frontier &amp; direct MCP/API integration.</p>
+          </div>
+          <a class="btn primary sm" href="https://www.creem.io/product/prod_4IWR6NQmTryWidvHUdaJp5" target="_blank" rel="noopener">Order $1,495 Enterprise</a>
+        </div>
+      </div>
+    </div>
+
     <div class="grid2">
       <div class="box">
-        <h3>Zero-License Clearing / Broker / SDVOSB Teaming Intake</h3>
+        <h3>Broker Partnership, Counsel Co-Origination &amp; SDVOSB Teaming Intake</h3>
         <div class="row">
           <div class="field">
             <label>Track</label>
             <select id="clrTrack">
-              <option value="broker_drawback_referral">1313(j)(2) Drawback — Licensed Broker Clearing ($650 / 25% Contingency)</option>
+              <option value="broker_drawback_referral">1313(j)(2) Drawback — Licensed Broker White-Label / Audit Pack ($650 or Rev-Split)</option>
               <option value="sdvosb_prime_teaming">SAM.gov TAA — SDVOSB/HUBZone Prime Teaming</option>
-              <option value="loper_bright_counsel_intake">Loper Bright / CIT 1581(i) — Trade Counsel Co-Origination</option>
-              <option value="ftz_corridor_rfp_intake">US FTZ / Allied Corridor — Reverse-Auction Intake ($1,495)</option>
+              <option value="loper_bright_counsel_intake">Loper Bright / CIT 1581(i) — Trade Counsel Co-Origination ($350 Dossier)</option>
+              <option value="ftz_corridor_rfp_intake">US FTZ / Allied Corridor — Tenant &amp; Operator Intake ($1,495)</option>
               <option value="enterprise_checkout">Enterprise Sovereign Corridor Turnkey ($1,495 Creem)</option>
             </select>
           </div>
-          <div class="field"><label>Organization / Entity Name</label><input id="clrOrg" placeholder="Company or Broker Firm"></div>
+          <div class="field"><label>Organization / Entity Name</label><input id="clrOrg" placeholder="Brokerage, Importer, or Law Firm"></div>
         </div>
         <div class="row">
           <div class="field"><label>Contact Email</label><input id="clrEmail" type="email" placeholder="counsel@company.com"></div>
-          <div class="field"><label>Target HTS / Notice ID</label><input id="clrRef" placeholder="8507.60 / SAM notice"></div>
+          <div class="field"><label>Target HTS / Notice ID</label><input id="clrRef" placeholder="8507.60.00 / SAM notice"></div>
         </div>
         <div class="row">
-          <div class="field"><label>Notes / Real Lot or BOM Summary</label><textarea id="clrNotes" placeholder="Describe real CBP 7501 lots, BOM, or teaming terms (no sensitive secrets)."></textarea></div>
+          <div class="field"><label>Notes / Anonymized HS8 or BOM Summary</label><textarea id="clrNotes" placeholder="Share an anonymized HS8 line, FTZ zone, or SAM.gov notice ID for a complimentary live Z3 verification run."></textarea></div>
         </div>
         <button class="btn primary" id="btnClearing">Generate Signed SHA-256 Clearing Intake &amp; Payment Links</button>
         <pre id="clrJson" hidden></pre>
       </div>
       <div class="box">
-        <h3>Direct Streamable HTTP MCP &amp; x402 Settlement Rails</h3>
-        <p class="muted">Connect any AI agent or trade desk directly to our live 4-blade MCP server or paid Base Mainnet USDC x402 Causal Bazaar cards:</p>
+        <h3>Direct Streamable HTTP MCP &amp; Base Mainnet USDC x402 Rails</h3>
+        <p class="muted">Connect any AI agent, ERP, or trade compliance workstation directly to our 11-tool Streamable HTTP MCP server (zero auth) or paid Base Mainnet USDC x402 endpoints:</p>
         <pre id="mcpSnippet"></pre>
-        <h3 style="margin-top:14px">Statutory &amp; Zero-UPL Compliance Boundary</h3>
-        <p class="muted">All Z3 proofs emit verbatim citations (19 U.S.C. § 1313(j)(2), 19 CFR Parts 146/190, 48 CFR Subpart 25.4, 28 U.S.C. § 1581). Binding ACE drawback filings require a licensed US Customs Broker (19 CFR § 111 / G-38); federal prime bids require active UEI/CAGE or SDVOSB prime teaming (G-39); CIT complaints require admitted US trade counsel (CIT Rule 74 / G-42).</p>
+        <h3 style="margin-top:14px">Statutory &amp; Regulatory Scope Notice</h3>
+        <p class="muted">All Z3 proofs cite verbatim official statutes (19 U.S.C. §1313(j)(2), 19 CFR Parts 146 &amp; 190, 48 CFR Subpart 25.4, 28 U.S.C. §1581). Formal CBP ACE drawback filings require a licensed US Customs Broker (19 CFR Part 111); federal prime bids require active SAM.gov UEI/CAGE or SDVOSB prime teaming; US CIT filings require admitted counsel (CIT Rule 74). Contact: <a href="mailto:tariff@fastmesh.dev">tariff@fastmesh.dev</a>.</p>
       </div>
     </div>
   </section>
 
   <footer>
-    <span>Sovereign Tariff Fleet v3.0.0 — MIT Licensed · Zero Synthetic Numbers</span>
-    <span><a href="https://glama.ai/mcp/connectors/io.github.pjrpjr/sovereign-tariff-fleet" target="_blank" rel="noopener">Glama MCP Connector</a> &middot; <a href="https://bazaar.fastmesh.dev/docs" target="_blank" rel="noopener">Causal Bazaar x402</a> &middot; <a href="https://registry.modelcontextprotocol.io/v0.1/servers?search=sovereign-tariff-fleet" target="_blank" rel="noopener">Official MCP Registry</a> &middot; <a href="https://github.com/pjrpjr/sovereign-tariff-fleet" target="_blank" rel="noopener">GitHub</a></span>
+    <span>Sovereign Tariff Exchange v3.0.0 — MIT Licensed · Zero Synthetic Numbers · <a href="mailto:tariff@fastmesh.dev">tariff@fastmesh.dev</a></span>
+    <span><a href="https://tariff.fastmesh.dev" target="_blank" rel="noopener">Live Exchange</a> &middot; <a href="https://glama.ai/mcp/connectors/io.github.pjrpjr/sovereign-tariff-fleet" target="_blank" rel="noopener">Glama MCP Connector</a> &middot; <a href="https://bazaar.fastmesh.dev/docs" target="_blank" rel="noopener">Causal Bazaar x402</a> &middot; <a href="https://registry.modelcontextprotocol.io/v0.1/servers?search=sovereign-tariff-fleet" target="_blank" rel="noopener">Official MCP Registry</a> &middot; <a href="https://github.com/pjrpjr/sovereign-tariff-fleet" target="_blank" rel="noopener">GitHub</a></span>
   </footer>
 </main>
 
@@ -332,7 +375,7 @@ footer{margin-top:36px;padding-top:16px;border-top:1px solid var(--line);color:v
   const updateMcpSnippet = () => {
     const b = baseUrl();
     document.getElementById("mcpSnippet").textContent =
-`# 1. Live Public 4-Blade Streamable HTTP MCP Endpoint:
+`# 1. Live Public 11-Tool Streamable HTTP MCP Endpoint (No API Key):
 ${b}/mcp
 
 # 2. Paid Causal Bazaar x402 MCP Endpoints (Base Mainnet USDC):
@@ -359,7 +402,6 @@ sovereign-tariff-fleet --mcp-stdio`;
     return data;
   }
 
-  // Tabs
   document.querySelectorAll(".tab").forEach((btn) => {
     btn.addEventListener("click", () => {
       document.querySelectorAll(".tab").forEach((b) => b.classList.remove("active"));
@@ -369,7 +411,6 @@ sovereign-tariff-fleet --mcp-stdio`;
     });
   });
 
-  // Health
   async function checkHealth() {
     const dot = document.getElementById("healthDot");
     const txt = document.getElementById("healthText");
@@ -396,7 +437,6 @@ sovereign-tariff-fleet --mcp-stdio`;
   }
   document.getElementById("btnCheckHealth").addEventListener("click", checkHealth);
 
-  // Tab 0: X-Ray
   async function runXray() {
     const hts = document.getElementById("xrayHts").value.trim() || "8507.60";
     const hub = document.getElementById("xrayHub").value.trim() || "MX";
@@ -420,7 +460,6 @@ sovereign-tariff-fleet --mcp-stdio`;
     p.addEventListener("click", () => { document.getElementById("xrayHts").value = p.dataset.xray; runXray(); });
   });
 
-  // Tab 1: Blade 1
   document.getElementById("btnLiq").addEventListener("click", async () => {
     const hts = document.getElementById("liqHts").value.trim() || "8507.60";
     document.getElementById("liqOut").textContent = `Querying live US Census IntlTrade + USITC Ch.99 for ${hts}...`;
@@ -435,7 +474,7 @@ sovereign-tariff-fleet --mcp-stdio`;
 
   document.getElementById("btnSecBoard").addEventListener("click", async () => {
     const out = document.getElementById("secBoardOut");
-    out.textContent = "Loading live full-market SEC EDGAR tariff-bleed & drawback leaderboard...";
+    out.textContent = "Loading live full-market SEC EDGAR tariff-impact & drawback leaderboard...";
     try {
       const d = await apiFetch("/api/leaderboard/sec-refunds");
       const rows = d.issuers || d.filers || d.leaderboard || [];
@@ -463,7 +502,7 @@ sovereign-tariff-fleet --mcp-stdio`;
     const v1 = document.getElementById("lotDuty").value;
     const v2 = document.getElementById("lotSec301").value;
     const iso = document.getElementById("lotIso").value.trim().toUpperCase();
-      const payload = side === "import"
+    const payload = side === "import"
       ? {side: "import", entry_id: ref, importer_ref: ref, hts_code: hts, import_date: dt, available_qty: qty, unit_value_usd: v1 ? Number(v1) : null, sec301_paid_usd: v2 ? Number(v2) : 0, mfn_paid_usd: 0, origin_iso2: iso || "CN", unused_verified: true, possession_verified: true}
       : {side: "export", export_id: ref, exporter_ref: ref, hts_code: hts, export_date: dt, qty: qty, unit_value_usd: v1 ? Number(v1) : null, hypothetical_unit_duty_usd: v2 ? Number(v2) : null, destination_iso2: iso || "DE", unused_verified: true, possession_verified: true, waiver_19cfr_190_82_signed: true};
     try {
@@ -481,7 +520,6 @@ sovereign-tariff-fleet --mcp-stdio`;
     } catch (e) { document.getElementById("bookJson").textContent = "Error: " + e.message; }
   });
 
-  // Tab 2: Blade 2
   document.getElementById("btnGovScan").addEventListener("click", async () => {
     const q = document.getElementById("govQ").value.trim();
     const out = document.getElementById("govOut");
@@ -517,7 +555,6 @@ sovereign-tariff-fleet --mcp-stdio`;
     } catch (e) { showJson("rfiJson", {ok: false, error: e.message}); }
   });
 
-  // Tab 3: Blade 3
   document.getElementById("btnCitScan").addEventListener("click", async () => {
     const hts = document.getElementById("citHts").value.trim() || "8507.60";
     document.getElementById("citOut").textContent = `Fetching live CBP CROSS + US CIT + Federal Register catalysts for ${hts}...`;
@@ -531,7 +568,6 @@ sovereign-tariff-fleet --mcp-stdio`;
     } catch (e) { document.getElementById("citOut").innerHTML = `<span class="err-txt">${esc(e.message)}</span>`; }
   });
 
-  // Tab 4: Blade 4
   document.getElementById("btnFtzZones").addEventListener("click", async () => {
     const st = document.getElementById("ftzState").value.trim().toUpperCase();
     const out = document.getElementById("ftzZonesOut");
@@ -579,7 +615,6 @@ sovereign-tariff-fleet --mcp-stdio`;
     } catch (e) { document.getElementById("bidMsg").innerHTML = `<span class="err-txt">${esc(e.message)}</span>`; }
   });
 
-  // Tab 5: Clearing Intake
   document.getElementById("btnClearing").addEventListener("click", async () => {
     const payload = {
       intake_type: document.getElementById("clrTrack").value,

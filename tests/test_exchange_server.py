@@ -75,8 +75,8 @@ class TestExchangeServerV3(unittest.TestCase):
         # Legacy Patent-Anything mislink must be completely gone from CLEARING_OFFERS
         serialized = json.dumps(CLEARING_OFFERS)
         self.assertNotIn("prod_Tg3mwBcmtAL6Rh5WNZVlA", serialized)
-        self.assertIn("prod_1AySzLcSS153wW0AF8tqIN", serialized)
-        self.assertIn("prod_1cDTrmoUWr9YfVzLLLhZjD", serialized)
+        self.assertIn("prod_77HHkWGZY5lPDRfy53hTOE", serialized)
+        self.assertIn("prod_4IWR6NQmTryWidvHUdaJp5", serialized)
 
     def test_health_discovery_and_cors_preflight(self) -> None:
         code, hdrs, root = _http_req(self.base_url, "/")
@@ -240,7 +240,7 @@ class TestExchangeServerV3(unittest.TestCase):
         self.assertTrue(res["stored_in_ledger"])
         self.assertIsNone(res["payload"]["declared_value_usd"])
         self.assertEqual(len(res["payload_sha256"]), 64)
-        self.assertIn("prod_1AySzLcSS153wW0AF8tqIN", res["clearing_rails"]["creem_checkout_url"])
+        self.assertIn("prod_77HHkWGZY5lPDRfy53hTOE", res["clearing_rails"]["creem_checkout_url"])
 
     def test_streamable_http_mcp_exposes_all_4_blades(self) -> None:
         code, _, init = _http_req(

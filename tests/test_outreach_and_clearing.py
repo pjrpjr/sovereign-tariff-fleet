@@ -320,8 +320,8 @@ class TestOutreachAndClearing(unittest.TestCase):
     def test_creem_checkout_session_static_and_live_mode(self) -> None:
         static_res = create_creem_checkout_session("drawback_recovery_pack", create_live_session=False)
         self.assertTrue(static_res["ok"])
-        self.assertEqual(static_res["product_id"], "prod_1AySzLcSS153wW0AF8tqIN")
-        self.assertEqual(static_res["checkout_url"], "https://www.creem.io/product/prod_1AySzLcSS153wW0AF8tqIN")
+        self.assertEqual(static_res["product_id"], "prod_77HHkWGZY5lPDRfy53hTOE")
+        self.assertEqual(static_res["checkout_url"], "https://www.creem.io/product/prod_77HHkWGZY5lPDRfy53hTOE")
 
         def transport(url: str, method: str, headers, body: bytes | None, timeout: float) -> tuple[int, str]:
             self.assertEqual(url, "https://api.creem.io/v1/checkouts")
@@ -348,7 +348,7 @@ class TestOutreachAndClearing(unittest.TestCase):
     def test_catalog_probe_and_audit_evidence_contain_zero_raw_secrets(self) -> None:
         catalog = get_clearing_catalog()
         self.assertTrue(catalog["ok"])
-        self.assertGreaterEqual(len(catalog["clearing_offers"]["creem_products"]), 6)
+        self.assertGreaterEqual(len(catalog["clearing_offers"]["creem_products"]), 5)
         self.assertEqual(len(catalog["clearing_offers"]["x402_cards"]), 2)
         self.assertIsNone(_SECRET_LEAK_RE.search(json.dumps(catalog)))
 

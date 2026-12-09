@@ -36,12 +36,11 @@
   - Card Page: https://bazaar.fastmesh.dev/card/crossborder_rfi_taa_arbitrage_fleet_live
 
 ## Verified Creem Merchant-of-Record Checkout Rails
-- Drawback Recovery Pack (`$650`): https://www.creem.io/product/prod_1AySzLcSS153wW0AF8tqIN
-- Sovereign Tariff Gazette Pack (`$350`): https://www.creem.io/product/prod_4nIUIxJg4hCePixhoHuxxr
-- Cross-Border Statute Pro (`$295`): https://www.creem.io/product/prod_5pzOjA45vo2fnRVxGJnkuD
-- Sovereign Corridor Enterprise (`$1,495`): https://www.creem.io/product/prod_1cDTrmoUWr9YfVzLLLhZjD
-- FTZ Syndicate Monopsony (`$1,495`): https://www.creem.io/product/prod_6GldoC4Con1vRWL4yx2ofr
-- DutySlice Landed-Cost Pack (`$49`): https://www.creem.io/product/prod_1w9WEYAaHtpp8WQ9Xr1MXS
+- USITC 2026HTSRev24 & Chapter 99 Audit Pack (`$295`): https://www.creem.io/product/prod_1472kQllIy0U7Pnh5oGs1y
+- CBP 1625(c) Revocation & CIT 1581(i) Dossier (`$350`): https://www.creem.io/product/prod_2odUJXcokQvakYDZwcbiiF
+- 19 U.S.C. 1313(j)(2) Z3 Duty Drawback Recovery Pack (`$650`): https://www.creem.io/product/prod_77HHkWGZY5lPDRfy53hTOE
+- US FTZ (19 CFR 146.65) & Sovereign Corridor Enterprise Pack (`$1,495`): https://www.creem.io/product/prod_4IWR6NQmTryWidvHUdaJp5
+- Trade & Clearing Desk: `tariff@fastmesh.dev`
 
 ## Local CLI / Stdio MCP / Public Exchange Server
 ```bash

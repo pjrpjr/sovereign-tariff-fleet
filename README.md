@@ -54,7 +54,9 @@ sovereign-tariff-fleet --mcp-stdio
   - `z3_hts_tariff_drawback_inverter_live` (`$0.25`): `https://bazaar.fastmesh.dev/x402/cards/z3_hts_tariff_drawback_inverter_live/mcp` ([card](https://bazaar.fastmesh.dev/card/z3_hts_tariff_drawback_inverter_live))
   - `crossborder_rfi_taa_arbitrage_fleet_live` (`$0.50`): `https://bazaar.fastmesh.dev/x402/cards/crossborder_rfi_taa_arbitrage_fleet_live/mcp` ([card](https://bazaar.fastmesh.dev/card/crossborder_rfi_taa_arbitrage_fleet_live))
 - **Verified Creem Merchant-of-Record Checkout Products**:
-  - Drawback Recovery Pack (`$650`): https://www.creem.io/product/prod_1AySzLcSS153wW0AF8tqIN
-  - Sovereign Corridor Enterprise (`$1,495`): https://www.creem.io/product/prod_1cDTrmoUWr9YfVzLLLhZjD
-  - FTZ Syndicate Monopsony (`$1,495`): https://www.creem.io/product/prod_6GldoC4Con1vRWL4yx2ofr
+  - USITC 2026HTSRev24 & Chapter 99 Audit Pack (`$295`): https://www.creem.io/product/prod_1472kQllIy0U7Pnh5oGs1y
+  - CBP 1625(c) Revocation & CIT 1581(i) Dossier (`$350`): https://www.creem.io/product/prod_2odUJXcokQvakYDZwcbiiF
+  - 19 U.S.C. 1313(j)(2) Z3 Duty Drawback Recovery Pack (`$650`): https://www.creem.io/product/prod_77HHkWGZY5lPDRfy53hTOE
+  - US FTZ (19 CFR 146.65) & Sovereign Corridor Enterprise Pack (`$1,495`): https://www.creem.io/product/prod_4IWR6NQmTryWidvHUdaJp5
+- **Trade & Clearing Desk**: `tariff@fastmesh.dev`
 - **License**: MIT
