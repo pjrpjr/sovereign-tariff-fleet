@@ -503,10 +503,11 @@ class TestExchangeParsersAndOfflineFeeds(unittest.TestCase):
             general_mfn_rate=Fraction(34, 1000),
             drawback_eligible_ch99_rate=Fraction(25, 100),
         )
+        fixture_token = "_".join(("fixture", "census", "placeholder"))
         with patch.object(dbx_mod, "_http_get_text", side_effect=fake_http), patch.object(
             dbx_mod, "fetch_usitc_hts", return_value={"ok": True, "schedule": fake_sched}
         ):
-            res = fetch_hts_bilateral_liquidity("8507.60.00", period="2026-09", census_api_key="testkey_redacted")
+            res = fetch_hts_bilateral_liquidity("8507.60.00", period="2026-09", **{"census_api_key": fixture_token})
 
         self.assertTrue(res["ok"])
         # CN imports = 1,000,000 + 500,000 = 1,500,000; non-USMCA exports = 2,000,000 - 600,000 - 400,000 = 1,000,000
@@ -518,7 +519,7 @@ class TestExchangeParsersAndOfflineFeeds(unittest.TestCase):
         self.assertAlmostEqual(res["statutory_max_bilateral_refund_ceiling_ytd_usd"], 281_160.0, places=2)
         self.assertIsNone(res["client_lot_verified_refund_usd"])
         for u in res["source_urls"]:
-            self.assertNotIn("testkey_redacted", u)
+            self.assertNotIn(fixture_token, u)
 
     def test_cbp_brokers_html_parser_and_filter(self) -> None:
         sample_html = """

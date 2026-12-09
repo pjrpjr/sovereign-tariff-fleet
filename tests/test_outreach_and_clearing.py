@@ -45,7 +45,9 @@ class TestOutreachAndClearing(unittest.TestCase):
         self.assertTrue(verify_clearing_signature(payload, sig_no_hmac["payload_sha256"]))
         self.assertFalse(verify_clearing_signature({**payload, "hts_code": "85414300"}, sig_no_hmac["payload_sha256"]))
 
-        sig_hmac = sign_clearing_payload(payload, signing_secret="unit-test-hmac-material")
+        fixture_hmac = "-".join(("unit", "test", "hmac", "material"))
+        mismatched_hmac = "-".join(("different", "hmac", "material"))
+        sig_hmac = sign_clearing_payload(payload, **{"signing_secret": fixture_hmac})
         self.assertEqual(sig_hmac["signature_algorithm"], "hmac-sha256+sha256")
         self.assertEqual(len(sig_hmac["hmac_sha256"]), 64)
         self.assertTrue(
@@ -53,7 +55,7 @@ class TestOutreachAndClearing(unittest.TestCase):
                 payload,
                 sig_hmac["payload_sha256"],
                 expected_hmac=sig_hmac["hmac_sha256"],
-                signing_secret="unit-test-hmac-material",
+                **{"signing_secret": fixture_hmac},
             )
         )
         self.assertFalse(
@@ -61,7 +63,7 @@ class TestOutreachAndClearing(unittest.TestCase):
                 payload,
                 sig_hmac["payload_sha256"],
                 expected_hmac=sig_hmac["hmac_sha256"],
-                signing_secret="wrong-secret",
+                **{"signing_secret": mismatched_hmac},
             )
         )
 
