@@ -409,6 +409,44 @@ class TestExchangeServerV3(unittest.TestCase):
             bcode, _, bdata = _http_req(self.base_url, "/api/ftz/bids", method="POST", payload=bad_bid)
             self.assertEqual(bcode, 400, f"Expected 400 for bid {bad_bid}, got {bcode}: {bdata}")
 
+    def test_root_serves_english_html_for_browsers_and_mcp_tool_annotations(self) -> None:
+        # Browser Accept: text/html and default */* must receive clean institutional English HTML
+        for accept in ("text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8", "*/*"):
+            req = urllib.request.Request(f"{self.base_url}/", headers={"Accept": accept})
+            with urllib.request.urlopen(req, timeout=10.0) as resp:
+                self.assertEqual(resp.status, 200)
+                ctype = (resp.headers.get("Content-Type") or "").lower()
+                self.assertIn("text/html", ctype)
+                html = resp.read().decode("utf-8")
+                self.assertIn("<html", html.lower())
+                self.assertNotIn("RAF-36", html)
+                self.assertNotIn("V2-OP-08", html)
+                self.assertNotIn("agentmail.to", html)
+                self.assertFalse(any("\u4e00" <= ch <= "\u9fff" for ch in html), "Root HTML must be clean English")
+
+        # Explicit JSON callers keep route discovery at /api and /?format=json
+        code, _, api_idx = _http_req(self.base_url, "/api")
+        self.assertEqual(code, 200)
+        self.assertTrue(api_idx["ok"])
+        self.assertIn("POST /mcp", api_idx["routes"])
+
+        # All 11 MCP tools must expose standard MCP annotations
+        code, _, rpc = _http_req(
+            self.base_url,
+            "/mcp",
+            method="POST",
+            payload={"jsonrpc": "2.0", "id": 99, "method": "tools/list", "params": {}},
+        )
+        self.assertEqual(code, 200)
+        listed = rpc["result"]["tools"]
+        self.assertEqual(len(listed), len(TOOLS))
+        for tool in listed:
+            ann = tool.get("annotations")
+            self.assertIsInstance(ann, dict, f"Missing annotations on {tool.get('name')}")
+            for hint in ("readOnlyHint", "destructiveHint", "idempotentHint", "openWorldHint"):
+                self.assertIsInstance(ann.get(hint), bool, f"Missing {hint} on {tool.get('name')}")
+            self.assertFalse(ann["destructiveHint"])
+
     @unittest.skipUnless(os.environ.get("LIVE_TARIFF_TESTS") == "1", "Set LIVE_TARIFF_TESTS=1 for live .gov HTTP probe")
     def test_live_xray_and_ftz_zones_over_http(self) -> None:
         code, _, x1 = _http_req(self.base_url, "/api/xray?hts=8507.60", timeout=45.0)

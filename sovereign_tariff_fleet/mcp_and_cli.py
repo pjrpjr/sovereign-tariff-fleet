@@ -74,6 +74,13 @@ TOOLS: list[dict[str, Any]] = [
             "SAM.gov Detail + USASpending benchmarks, EU TED v3 tenders, and real Z3 statutory solvers "
             "(accepts optional real CBP 7501 lots / BOM; emits None instead of synthetic fallback numbers when omitted)."
         ),
+        "annotations": {
+            "title": "4-Stage USITC, Ch.99 & Z3 Tariff X-Ray",
+            "readOnlyHint": True,
+            "destructiveHint": False,
+            "idempotentHint": True,
+            "openWorldHint": True,
+        },
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -92,6 +99,13 @@ TOOLS: list[dict[str, Any]] = [
     {
         "name": "drawback_substitution_prove",
         "description": "Verify and optimize 19 U.S.C. 1313(j)(2) 8-digit HTS substitution drawback claims via Z3 Optimize.",
+        "annotations": {
+            "title": "19 U.S.C. 1313(j)(2) Substitution Drawback Z3 Verifier",
+            "readOnlyHint": True,
+            "destructiveHint": False,
+            "idempotentHint": True,
+            "openWorldHint": False,
+        },
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -105,6 +119,13 @@ TOOLS: list[dict[str, Any]] = [
     {
         "name": "tariff_tree_invert",
         "description": "Joint Z3 Optimize solver over BOM origin shifts, coupled RVC x WTO Art. 8(1)(c) hardware-AI decoupling, and US FTZ 19 CFR 146.65.",
+        "annotations": {
+            "title": "Z3 Tariff-Tree, RVC & WTO Art. 8 Origin Inverter",
+            "readOnlyHint": True,
+            "destructiveHint": False,
+            "idempotentHint": True,
+            "openWorldHint": False,
+        },
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -131,6 +152,13 @@ TOOLS: list[dict[str, Any]] = [
     {
         "name": "rfi_taa_capture_scan",
         "description": "Live SAM.gov + USASpending + EU TED v3 scanner paired with Z3 48 CFR 25.4 TAA & FAR-15 bid-cliff optimizer.",
+        "annotations": {
+            "title": "SAM.gov & EU TED TAA Procurement Scanner",
+            "readOnlyHint": True,
+            "destructiveHint": False,
+            "idempotentHint": True,
+            "openWorldHint": True,
+        },
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -144,6 +172,13 @@ TOOLS: list[dict[str, Any]] = [
     {
         "name": "drawback_exchange_liquidity",
         "description": "Blade 1: Query live US Census International Trade API bilateral CN imports vs non-USMCA exports + USITC Ch.99 drawback-eligible rate for any 6/8/10-digit HTS code.",
+        "annotations": {
+            "title": "US Census & USITC Bilateral 1313(j)(2) Liquidity Query",
+            "readOnlyHint": True,
+            "destructiveHint": False,
+            "idempotentHint": True,
+            "openWorldHint": True,
+        },
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -157,6 +192,13 @@ TOOLS: list[dict[str, Any]] = [
     {
         "name": "drawback_exchange_orderbook",
         "description": "Blade 1: Interact with the persistent SQLite 19 U.S.C. 1313(j)(2) Cross-Entity Drawback Orderbook (action='orderbook' | 'submit_lot' | 'match').",
+        "annotations": {
+            "title": "1313(j)(2) Cross-Entity Drawback Orderbook",
+            "readOnlyHint": False,
+            "destructiveHint": False,
+            "idempotentHint": False,
+            "openWorldHint": False,
+        },
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -173,6 +215,13 @@ TOOLS: list[dict[str, Any]] = [
     {
         "name": "sec_drawback_leaderboard",
         "description": "Blade 1: Full-market SEC EDGAR EFTS + XBRL scanner across >=25 ranked public issuers disclosing Section 301 / duty drawback / IEEPA tariff refunds.",
+        "annotations": {
+            "title": "SEC EDGAR Tariff Exposure & Drawback Leaderboard",
+            "readOnlyHint": True,
+            "destructiveHint": False,
+            "idempotentHint": True,
+            "openWorldHint": True,
+        },
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -185,6 +234,13 @@ TOOLS: list[dict[str, Any]] = [
     {
         "name": "govcon_rfi_spec_capture",
         "description": "Blade 2: Live SAM.gov Sources Sought/Presolicitation SOW harvester + USASpending SDVOSB/HUBZone prime matcher + CO-ready TAA RFI compiler (action='packets' | 'draft').",
+        "annotations": {
+            "title": "SAM.gov RFI Spec-Capture & Prime Teaming Compiler",
+            "readOnlyHint": True,
+            "destructiveHint": False,
+            "idempotentHint": True,
+            "openWorldHint": True,
+        },
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -203,6 +259,13 @@ TOOLS: list[dict[str, Any]] = [
     {
         "name": "loper_bright_cross_cit_catalysts",
         "description": "Blade 3: Post-Loper Bright live CBP CROSS / Customs Bulletin 19 U.S.C. 1625(c) revocations + US Court of International Trade (28 U.S.C. 1581(i)) opinions + Federal Register statutory catalyst dossier.",
+        "annotations": {
+            "title": "CBP Customs Bulletin & US CIT Statutory Catalysts",
+            "readOnlyHint": True,
+            "destructiveHint": False,
+            "idempotentHint": True,
+            "openWorldHint": True,
+        },
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -217,6 +280,13 @@ TOOLS: list[dict[str, Any]] = [
     {
         "name": "ftz_syndicate_corridor",
         "description": "Blade 4: Official US FTZ Board grantee directory, Z3 live inverted-tariff NPF/PF discovery (19 CFR 146.65), and Global Tariff-Bleed Syndicate Reverse-Auction RFP/bid engine (action='zones' | 'inverted_tariff' | 'auctions' | 'create_rfp' | 'submit_bid').",
+        "annotations": {
+            "title": "US FTZ Board Directory, Z3 Inverted-Tariff & Corridor Auctions",
+            "readOnlyHint": False,
+            "destructiveHint": False,
+            "idempotentHint": False,
+            "openWorldHint": True,
+        },
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -241,6 +311,13 @@ TOOLS: list[dict[str, Any]] = [
     {
         "name": "clearing_intake_submit",
         "description": "Zero-license signed SHA-256 clearing, broker referral, SDVOSB prime teaming, CIT counsel, or FTZ syndicate intake returning verified Creem & Base USDC x402 links (or action='catalog').",
+        "annotations": {
+            "title": "Signed Trade Clearing & Counterparty Intake",
+            "readOnlyHint": False,
+            "destructiveHint": False,
+            "idempotentHint": False,
+            "openWorldHint": True,
+        },
         "inputSchema": {
             "type": "object",
             "properties": {

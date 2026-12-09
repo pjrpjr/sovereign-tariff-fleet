@@ -331,6 +331,141 @@ def warm_exchange_cache(cache: _TTLCache, state_dir: Path) -> None:
             continue
 
 
+_REPO_ROOT = Path(__file__).resolve().parent.parent
+_PORTAL_DOC_CANDIDATES: tuple[Path, ...] = (
+    _REPO_ROOT / "docs" / "index.html",
+    Path.cwd() / "docs" / "index.html",
+)
+
+_PORTAL_FALLBACK_HTML = """<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sovereign Tariff Fleet — USITC Ch.99, 1313(j)(2) Drawback &amp; Trade Intelligence API</title>
+<style>
+:root{--bg:#0b1120;--panel:#111a2e;--border:#1f2e4d;--text:#e5ecf6;--muted:#93a4be;--accent:#38bdf8;--ok:#34d399;--warn:#f59e0b}
+*{box-sizing:border-box}body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text);line-height:1.55}
+.wrap{max-width:1080px;margin:0 auto;padding:28px 20px 64px}
+header{border-bottom:1px solid var(--border);padding-bottom:20px;margin-bottom:24px}
+h1{margin:0 0 8px;font-size:1.75rem;letter-spacing:-0.02em}
+.sub{color:var(--muted);margin:0 0 14px;font-size:0.98rem}
+.badges{display:flex;flex-wrap:wrap;gap:8px}
+.badge{background:#16233d;border:1px solid var(--border);color:var(--accent);padding:4px 10px;border-radius:999px;font-size:0.78rem;font-weight:600}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin:18px 0 26px}
+.card{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:16px}
+.card h2{margin:0 0 6px;font-size:1.02rem;color:#fff}
+.card p{margin:0;font-size:0.88rem;color:var(--muted)}
+.box{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:18px;margin-bottom:18px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+input,select,button{font:inherit;border-radius:7px;border:1px solid var(--border);padding:9px 12px;background:#0d1527;color:var(--text)}
+button{background:var(--accent);color:#061224;font-weight:700;border:none;cursor:pointer}
+button:hover{opacity:0.92}
+pre{background:#070c17;border:1px solid var(--border);border-radius:8px;padding:12px;overflow:auto;font-size:0.82rem;max-height:360px;color:#cde3ff}
+a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}
+.meta{font-size:0.83rem;color:var(--muted);margin-top:10px}
+code{background:#16233d;padding:2px 6px;border-radius:4px;font-size:0.85em}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>Sovereign Tariff Fleet &mdash; US Customs, Drawback &amp; Trade Compliance Engine</h1>
+  <p class="sub">Deterministic Z3 SMT/Optimize statutory verification over live USITC HTSUS Chapter 99 Notes, US Census bilateral trade flows, SEC EDGAR XBRL filings, SAM.gov &amp; EU TED procurement notices, CBP Customs Bulletins, US CIT opinions, and the US FTZ Board directory. Zero fabricated estimates.</p>
+  <div class="badges">
+    <span class="badge">Live API v3.0.0</span>
+    <span class="badge">Z3 SMT / Optimize</span>
+    <span class="badge">2026HTSRev24 Ch.99 Notes</span>
+    <span class="badge">19 U.S.C. &sect; 1313(j)(2)</span>
+    <span class="badge">Streamable HTTP MCP (/mcp)</span>
+  </div>
+</header>
+
+<section class="grid">
+  <div class="card"><h2>1. 1313(j)(2) Drawback Exchange</h2><p>Cross-entity 8-digit HTS substitution matching (99% lesser-of-two cap, USMCA 1313(j)(4) &amp; Sec.232 bars) paired with live US Census bilateral liquidity and CBP licensed brokers.</p></div>
+  <div class="card"><h2>2. GovCon TAA &amp; RFI Intelligence</h2><p>Live SAM.gov Sources Sought / Presolicitation SOW parsing, USASpending incumbent benchmarks, and active SDVOSB/HUBZone prime teaming discovery.</p></div>
+  <div class="card"><h2>3. CBP Bulletin &amp; US CIT Catalysts</h2><p>Live 19 U.S.C. &sect; 1625(c) 60-day revocation tracking, 28 U.S.C. &sect; 1581(i) US CIT slip opinions, Federal Register rules, and SEC EDGAR tariff disclosures.</p></div>
+  <div class="card"><h2>4. US FTZ &amp; Trade-Corridor Z3</h2><p>Live ITA OFIS directory (261 active US FTZs), 19 CFR &sect; 146.65 NPF vs PF inverted-tariff verification, and multi-jurisdiction corridor comparison.</p></div>
+</section>
+
+<section class="box">
+  <h2 style="margin-top:0">Live USITC Ch.99 &amp; Drawback X-Ray</h2>
+  <div class="row">
+    <label for="hts">HTS Code:</label>
+    <input id="hts" value="8507.60" aria-label="HTS Code">
+    <label for="hub">Target Hub:</label>
+    <select id="hub" aria-label="Target Hub">
+      <option value="MX">MX (USMCA)</option>
+      <option value="CA">CA (USMCA)</option>
+      <option value="KR">KR (KORUS)</option>
+      <option value="SG">SG (USSFTA)</option>
+      <option value="PL">PL (EU)</option>
+    </select>
+    <button id="runBtn" type="button">Run Live Z3 X-Ray</button>
+    <button id="liqBtn" type="button" style="background:#1e293b;color:#e5ecf6;border:1px solid #334155">Census Bilateral Pool</button>
+    <button id="secBtn" type="button" style="background:#1e293b;color:#e5ecf6;border:1px solid #334155">SEC Tariff Leaderboard</button>
+  </div>
+  <pre id="out">Select an HTS code (e.g. 8507.60, 8541.43, 8708.29, 8471.50) and click "Run Live Z3 X-Ray" to query live official .gov APIs.</pre>
+  <p class="meta">All calculations strictly omit fabricated dollar totals when client CBP Form 7501 entry lots or factory BOM quotes are not supplied.</p>
+</section>
+
+<section class="box">
+  <h2 style="margin-top:0">API &amp; Model Context Protocol (MCP) Endpoints</h2>
+  <ul>
+    <li><strong>JSON API Index</strong>: <a href="/api"><code>GET /api</code></a> &middot; <a href="/health"><code>GET /health</code></a></li>
+    <li><strong>Live X-Ray &amp; Liquidity</strong>: <a href="/api/xray?hts=8507.60"><code>GET /api/xray?hts=8507.60</code></a> &middot; <a href="/api/exchange/liquidity?hts=8507.60"><code>GET /api/exchange/liquidity?hts=8507.60</code></a></li>
+    <li><strong>SEC, GovCon, CIT &amp; FTZ</strong>: <a href="/api/leaderboard/sec-refunds"><code>/api/leaderboard/sec-refunds</code></a> &middot; <a href="/api/govcon/rfi-packets?q=inverter"><code>/api/govcon/rfi-packets</code></a> &middot; <a href="/api/cross-cit/catalysts?hts=8507.60"><code>/api/cross-cit/catalysts</code></a> &middot; <a href="/api/ftz/zones?state=TX"><code>/api/ftz/zones</code></a></li>
+    <li><strong>Streamable HTTP MCP</strong>: <code>POST https://tariff.fastmesh.dev/mcp</code> (11 annotated tools, Official MCP Registry <code>io.github.pjrpjr/sovereign-tariff-fleet</code>)</li>
+  </ul>
+  <p class="meta">Open-source MIT codebase: <a href="https://github.com/pjrpjr/sovereign-tariff-fleet">github.com/pjrpjr/sovereign-tariff-fleet</a> &middot; Trade compliance desk: <a href="mailto:tariff@desk.fastmesh.dev">tariff@desk.fastmesh.dev</a></p>
+</section>
+</div>
+<script>
+const out = document.getElementById("out");
+async function query(url){
+  out.textContent = "Querying live official endpoints: " + url + " ...";
+  try{
+    const r = await fetch(url, {headers:{"Accept":"application/json"}});
+    const d = await r.json();
+    out.textContent = JSON.stringify(d, null, 2).slice(0, 12000);
+  }catch(e){ out.textContent = "Request failed: " + e; }
+}
+document.getElementById("runBtn").onclick = () => {
+  const hts = encodeURIComponent(document.getElementById("hts").value.trim() || "8507.60");
+  const hub = encodeURIComponent(document.getElementById("hub").value);
+  query("/api/xray?hts=" + hts + "&hub=" + hub);
+};
+document.getElementById("liqBtn").onclick = () => {
+  const hts = encodeURIComponent(document.getElementById("hts").value.trim() || "8507.60");
+  query("/api/exchange/liquidity?hts=" + hts);
+};
+document.getElementById("secBtn").onclick = () => query("/api/leaderboard/sec-refunds?limit=15");
+</script>
+</body>
+</html>
+"""
+
+
+def _contains_cjk(text: str) -> bool:
+    return any("\u4e00" <= ch <= "\u9fff" for ch in text)
+
+
+def _load_english_portal_html() -> str:
+    """Serve repo docs/index.html when cleanly English; otherwise serve built-in English portal."""
+    for candidate in _PORTAL_DOC_CANDIDATES:
+        if candidate.is_file():
+            try:
+                raw = candidate.read_text(encoding="utf-8")
+            except OSError:
+                continue
+            head_slice = raw[:600].lower()
+            if 'lang="zh' in head_slice or "lang='zh" in head_slice or _contains_cjk(raw):
+                continue
+            if "<html" in raw.lower() and "</html>" in raw.lower():
+                return raw
+    return _PORTAL_FALLBACK_HTML
+
+
 class ExchangeHTTPHandler(BaseHTTPRequestHandler):
     """Unified 4-Blade REST + CORS + Streamable HTTP MCP request handler."""
 
@@ -368,6 +503,54 @@ class ExchangeHTTPHandler(BaseHTTPRequestHandler):
             self.wfile.write(body)
         except (BrokenPipeError, ConnectionResetError):
             return
+
+    def _send_html(self, code: int, html_text: str) -> None:
+        body = html_text.encode("utf-8")
+        try:
+            self.send_response(code)
+            self._send_cors_headers()
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("Referrer-Policy", "strict-origin-when-cross-origin")
+            self.send_header("X-Sovereign-Fleet-Version", SERVER_VERSION)
+            self.end_headers()
+            self.wfile.write(body)
+        except (BrokenPipeError, ConnectionResetError):
+            return
+
+    def _root_discovery_payload(self) -> dict[str, Any]:
+        return {
+            "ok": True,
+            "service": "crossborder-tariff-sovereignty-fleet",
+            "version": SERVER_VERSION,
+            "public_url": self.public_url,
+            "portal_url": "https://pjrpjr.github.io/sovereign-tariff-fleet/",
+            "mcp_endpoint": f"{self.public_url}/mcp",
+            "routes": [
+                "GET /",
+                "GET /api",
+                "GET /health",
+                "GET /radar",
+                "GET|POST /api/xray",
+                "GET /api/exchange/orderbook",
+                "POST /api/exchange/lots",
+                "POST /api/exchange/match",
+                "GET /api/exchange/liquidity?hts=8507.60",
+                "GET /api/leaderboard/sec-refunds",
+                "GET /api/exchange/brokers",
+                "GET /api/govcon/rfi-packets?q=inverter",
+                "POST /api/govcon/rfi-draft",
+                "GET /api/cross-cit/catalysts?hts=8507.60",
+                "GET /api/ftz/zones",
+                "POST /api/ftz/inverted-tariff",
+                "GET|POST /api/ftz/auctions",
+                "POST /api/ftz/bids",
+                "GET /api/clearing/catalog",
+                "POST /api/clearing/intake",
+                "POST /mcp",
+            ],
+        }
 
     def _read_json_body(self) -> tuple[dict[str, Any] | None, tuple[int, dict[str, Any]] | None]:
         raw_cl = self.headers.get("Content-Length")
@@ -467,39 +650,20 @@ class ExchangeHTTPHandler(BaseHTTPRequestHandler):
         try:
             fresh = _parse_bool_flag(qs.get("fresh"), False)
 
+            if path in ("/api", "/api/info"):
+                self._send_json(200, self._root_discovery_payload())
+                return
+
             if path == "/":
-                self._send_json(
-                    200,
-                    {
-                        "ok": True,
-                        "service": "crossborder-tariff-sovereignty-fleet",
-                        "version": SERVER_VERSION,
-                        "public_url": self.public_url,
-                        "portal_url": "https://pjrpjr.github.io/sovereign-tariff-fleet/",
-                        "mcp_endpoint": f"{self.public_url}/mcp",
-                        "routes": [
-                            "GET /health",
-                            "GET /radar",
-                            "GET|POST /api/xray",
-                            "GET /api/exchange/orderbook",
-                            "POST /api/exchange/lots",
-                            "POST /api/exchange/match",
-                            "GET /api/exchange/liquidity?hts=8507.60",
-                            "GET /api/leaderboard/sec-refunds",
-                            "GET /api/exchange/brokers",
-                            "GET /api/govcon/rfi-packets?q=inverter",
-                            "POST /api/govcon/rfi-draft",
-                            "GET /api/cross-cit/catalysts?hts=8507.60",
-                            "GET /api/ftz/zones",
-                            "POST /api/ftz/inverted-tariff",
-                            "GET|POST /api/ftz/auctions",
-                            "POST /api/ftz/bids",
-                            "GET /api/clearing/catalog",
-                            "POST /api/clearing/intake",
-                            "POST /mcp",
-                        ],
-                    },
+                accept = str(self.headers.get("Accept") or "").lower()
+                wants_json = (
+                    qs.get("format", "").lower() == "json"
+                    or ("application/json" in accept and "text/html" not in accept)
                 )
+                if wants_json:
+                    self._send_json(200, self._root_discovery_payload())
+                else:
+                    self._send_html(200, _load_english_portal_html())
                 return
 
             if path == "/health":
