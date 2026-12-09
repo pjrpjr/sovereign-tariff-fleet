@@ -102,7 +102,8 @@ def _check_agentmail_replies() -> Dict[str, Any]:
                 continue
             sender = str(m.get("from") or m.get("from_") or m.get("sender") or "").lower()
             domain = sender.split("@")[-1].strip("> ") if "@" in sender else ""
-            if domain and domain not in SELF_DOMAINS:
+            is_self = any(domain == sd or domain.endswith("." + sd) for sd in SELF_DOMAINS)
+            if domain and not is_self:
                 stranger_replies.append({
                     "message_id": m.get("message_id") or m.get("id"),
                     "thread_id": m.get("thread_id"),
@@ -169,30 +170,61 @@ def _check_creem_orders() -> Dict[str, Any]:
         return {"ok": False, "error": str(exc)[:160], "tariff_orders_usd": 0.0, "orders": []}
 
 
+TRACKED_TARIFF_PRS = [
+    ("tolkonepiu/best-of-mcp-servers", 1039),
+    ("punkpeye/awesome-remote-mcp-servers", 7663),
+    ("TensorBlock/awesome-mcp-servers", 8653),
+    ("Sagargupta16/awesome-mcp-servers", 858),
+    ("toolsdk-ai/toolsdk-mcp-registry", 1924),
+    ("rolandfarkasCOM/awesome-agentic-web", 9),
+    ("davila7/claude-code-templates", 1965),
+    ("AIAnytime/Awesome-MCP-Servers", 999),
+    ("BlockRunAI/awesome-finance-mcp", 225),
+    ("soxoj/awesome-osint-mcp-servers", 256),
+    ("mcpHQ/awesome-mcp-servers", 1395),
+    ("MobinX/awesome-mcp-list", 1823),
+    ("yzfly/Awesome-MCP-ZH", 1404),
+]
+
+
 def _check_external_prs() -> Dict[str, Any]:
-    try:
-        cp = subprocess.run(
-            ["gh", "search", "prs", "--author", "pjrpjr", "--limit", "30", "--json", "repository,number,title,state,url,updatedAt"],
-            text=True,
-            capture_output=True,
-            timeout=15,
-        )
-        if cp.returncode != 0:
-            return {"ok": False, "error": cp.stderr.strip()[:160], "external_prs": [], "merged_external_prs": []}
-        rows = json.loads(cp.stdout or "[]")
-        ext = []
-        merged = []
-        for r in rows:
-            repo = (r.get("repository") or {}).get("nameWithOwner") or ""
-            if not repo or repo.lower().startswith("pjrpjr/"):
+    """Audit tracked external tariff OSS PRs via GitHub REST API (5,000 req/hr, avoids Search API 403)."""
+    ext = []
+    merged = []
+    errors = []
+    for repo, num in TRACKED_TARIFF_PRS:
+        try:
+            cp = subprocess.run(
+                ["gh", "api", f"repos/{repo}/pulls/{num}", "--jq", "{number,title,state,merged_at,html_url}"],
+                text=True,
+                capture_output=True,
+                timeout=12,
+            )
+            if cp.returncode != 0:
+                errors.append(f"{repo}#{num}: {cp.stderr.strip()[:80]}")
                 continue
-            item = {"repo": repo, "number": r.get("number"), "title": r.get("title"), "state": r.get("state"), "url": r.get("url")}
+            r = json.loads(cp.stdout or "{}")
+            is_merged = bool(r.get("merged_at"))
+            state = "MERGED" if is_merged else str(r.get("state") or "").upper()
+            item = {
+                "repo": repo,
+                "number": r.get("number") or num,
+                "title": r.get("title"),
+                "state": state,
+                "merged_at": r.get("merged_at"),
+                "url": r.get("html_url") or f"https://github.com/{repo}/pull/{num}",
+            }
             ext.append(item)
-            if str(r.get("state") or "").upper() == "MERGED":
+            if is_merged:
                 merged.append(item)
-        return {"ok": True, "external_prs": ext, "merged_external_prs": merged}
-    except Exception as exc:
-        return {"ok": False, "error": str(exc)[:160], "external_prs": [], "merged_external_prs": []}
+        except Exception as exc:
+            errors.append(f"{repo}#{num}: {str(exc)[:80]}")
+    return {
+        "ok": len(ext) > 0,
+        "external_prs": ext,
+        "merged_external_prs": merged,
+        "errors": errors[:5],
+    }
 
 
 def _summarize_outreach_log() -> Dict[str, Any]:
