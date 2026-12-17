@@ -1,5 +1,7 @@
 # Sovereign Tariff & 4-Blade Sovereignty Exchange Fleet (`sovereign-tariff-fleet` v3.0.0)
 
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-pjrpjr-sovereign-tariff-fleet-0e58813f/badge.svg)](https://www.tensorblock.co/mcp/servers/github-pjrpjr-sovereign-tariff-fleet-0e58813f)
+
 Live 4-Blade formal symbolic **Z3 SMT/Optimize** customs exchange, live USITC Chapter 99 Subchapter III U.S. Notes parser (`2026HTSRev24`), persistent cross-entity **`19 U.S.C. § 1313(j)(2)` duty-drawback dark pool** backed by US Census bilateral HTS liquidity & full-market SEC EDGAR XBRL scanning, **SAM.gov / EU TED TAA RFI spec-capture** with USASpending SDVOSB/HUBZone prime teaming, **Post-*Loper Bright* CBP CROSS & CIT `28 U.S.C. § 1581(i)` catalyst terminal**, and **US FTZ (`19 U.S.C. § 81a`) Syndicate Reverse-Auction**.
 
 - **Live Public HTTPS Exchange API & Streamable HTTP MCP**: https://tariff.fastmesh.dev (`POST https://tariff.fastmesh.dev/mcp`)
